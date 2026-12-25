@@ -1,0 +1,76 @@
+#!/bin/bash
+# Moving scenery behind the terminal (drawn by ghostty/shaders/scene.glsl).
+#   scene               pick from a list, with live preview
+#   scene aurora        switch to one by name
+#   scene next | prev | random | off | on
+#   scene dim | normal | bold
+export PATH=/opt/homebrew/bin:$PATH
+names=(aurora tahoe sequoia sonoma ventura monterey bigsur catalina mojave city earthrise lanterns)
+about=("northern lights, cabin" "moonlit lake" "forest, fireflies" "windy green hills" "blooming flower" "flowing canyons"
+  "surf at sunset" "island lighthouse" "dunes, milky way" "neon rain" "Earth from the moon" "lanterns on a lake")
+levels=(normal dim bold)
+self=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scene
+state=${XDG_STATE_HOME:-$HOME/.local/state}/rice/scene
+
+scene=aurora level=normal last=aurora
+[ -r "$state" ] && read -r scene level last <"$state"
+
+position() { # word, list... prints its place in the list, or fails
+  local word=$1 i=0; shift
+  for item; do [ "$item" = "$word" ] && { echo $i; return; }; i=$((i + 1)); done
+  return 1
+}
+code() { # the shader reads scene and brightness from terminal color 16, which stays black
+  local n l
+  n=$(position "$scene" "${names[@]}") && n=$((n + 1)) || n=0
+  l=$(position "$level" "${levels[@]}") || l=0
+  printf '\033]4;16;rgb:00/%02x/%02x\033\\' "$l" "$n"
+}
+show() { # tell every open Ghostty window
+  local text tty term sent=
+  text=$(code)
+  while read -r term tty; do
+    [ "$term" = xterm-ghostty ] && [ -w "$tty" ] && printf %s "$text" >"$tty" && sent=1
+  done < <(tmux list-clients -F '#{client_termname} #{client_tty}' 2>/dev/null)
+  [ -z "$sent" ] && [ "$TERM" = xterm-ghostty ] && { printf %s "$text" >/dev/tty; } 2>/dev/null
+  return 0
+}
+save() {
+  [ "$scene" = off ] || last=$scene
+  mkdir -p "${state%/*}" && echo "$scene $level $last" >"$state"
+}
+step() { # move through the list by this many
+  local i; i=$(position "$scene" "${names[@]}") || i=$(position "$last" "${names[@]}") || i=0
+  scene=${names[(i + $1 + ${#names[@]}) % ${#names[@]}]}
+}
+
+pick() {
+  local i choice
+  choice=$({ for i in "${!names[@]}"; do printf '%-10s \033[90m%s\033[0m\n' "${names[i]}" "${about[i]}"; done
+    printf '%-10s \033[90m%s\033[0m\n' off "plain background"; } |
+    fzf --ansi --height=100% --border=none --no-info --prompt='❯ ' --header='enter keep · esc undo · tab brightness' \
+      --bind "load:pos($(($(position "$scene" "${names[@]}" || echo ${#names[@]}) + 1)))" \
+      --bind "focus:execute-silent('$self' preview {1})" --bind "tab:execute-silent('$self' brightness {1})")
+  [ -r "$state" ] && read -r _ level _ <"$state" # tab may have changed it
+  [ -n "$choice" ] && scene=${choice%% *} && save
+  show
+}
+
+case ${1:-pick} in
+  pick) pick ;;
+  apply) code ;;                       # for the terminal this runs in
+  preview) scene=$2; show ;;           # without saving
+  brightness)
+    i=$(position "$level" "${levels[@]}") || i=0
+    level=${levels[(i + 1) % 3]}; save; scene=$2; show ;;
+  next) step 1; save; show ;;
+  prev) step -1; save; show ;;
+  random) step $((RANDOM % (${#names[@]} - 1) + 1)); save; show ;;
+  off) [ "$scene" = off ] || last=$scene; scene=off; save; show ;;
+  on) scene=$last; save; show ;;
+  *)
+    if position "$1" "${names[@]}" >/dev/null; then scene=$1
+    elif position "$1" "${levels[@]}" >/dev/null; then level=$1
+    else echo "scene: ${names[*]}"; echo "also: next, prev, random, off, on, dim, normal, bold"; exit 1; fi
+    save; show ;;
+esac

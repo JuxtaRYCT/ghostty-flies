@@ -21,15 +21,20 @@ macos-icon-screen-color = #0b1020,#2a4a8f
 cursor-style = bar
 
 # ---- Effects (order matters: bloom last, so everything glows) ----
-# For the lightest possible terminal, comment out all three lines.
+# For the lightest possible terminal, comment out all five lines.
 custom-shader = shaders/clear.glsl
 custom-shader = shaders/smear.glsl
+custom-shader = shaders/scene.glsl
+custom-shader = shaders/dots.glsl
 custom-shader = shaders/bloom.glsl
 
 # ---- Drop-down terminal, works from any app ----
 keybind = global:cmd+shift+space=toggle_quick_terminal
 quick-terminal-position = top
 quick-terminal-animation-duration = 0.1
+
+# ---- Scenery picker (same as ctrl+b then e, see bin/scene) ----
+keybind = cmd+shift+s=text:\x02e
 
 # ---- Clearing ----
 # cmd+K goes to tmux and the shell, which animate it (zsh/animate.zsh).
