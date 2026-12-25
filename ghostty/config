@@ -23,9 +23,9 @@ cursor-style = bar
 # ---- Effects (order matters: bloom last, so everything glows) ----
 # For the lightest possible terminal, comment out all five lines.
 custom-shader = shaders/clear.glsl
-custom-shader = shaders/smear.glsl
-custom-shader = shaders/scene.glsl
+custom-shader = shaders/scenery.glsl
 custom-shader = shaders/dots.glsl
+custom-shader = shaders/light.glsl
 custom-shader = shaders/bloom.glsl
 
 # ---- Drop-down terminal, works from any app ----
@@ -33,7 +33,9 @@ keybind = global:cmd+shift+space=toggle_quick_terminal
 quick-terminal-position = top
 quick-terminal-animation-duration = 0.1
 
-# ---- Scenery picker (same as ctrl+b then e, see bin/scene) ----
+# ---- Scenery: picker on cmd+shift+s, same as ctrl+b then e ----
+# bin/scene writes that file. Needs the shaders above and a background-opacity below 1.
+config-file = ?~/.local/state/rice/scene.conf
 keybind = cmd+shift+s=text:\x02e
 
 # ---- Clearing ----

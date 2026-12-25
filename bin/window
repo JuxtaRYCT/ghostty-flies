@@ -2,7 +2,6 @@
 # Ghostty runs this in every new window, so the ribbon is always there.
 # Closing the window ends its session. Project sessions keep running.
 export PATH=/opt/homebrew/bin:$PATH
-"$HOME/dotfiles/bin/scene" apply # scenery behind the text
 command -v tmux >/dev/null || exec /bin/zsh -l
 
 # Ghostty can't see the folder inside tmux, so start where you last worked.
