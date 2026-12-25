@@ -36,7 +36,7 @@ export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
 export FZF_CTRL_T_OPTS='--preview "bat --color=always --style=plain --line-range=:200 {}"'
 export FZF_DEFAULT_OPTS='--height=45% --layout=reverse --border=rounded --pointer=❯
   --color=16,fg:7,fg+:15,bg+:0,hl:5,hl+:13,border:8,prompt:5,pointer:5,marker:6,spinner:6,info:8,header:4'
-[[ -o zle ]] && _rice_init fzf --zsh
+[[ -t 0 ]] && _rice_init fzf --zsh
 _rice_init zoxide init zsh
 export BAT_THEME=ansi   # follow the terminal palette
 
@@ -65,8 +65,8 @@ function ll { eza -l --git --icons=$_rice_icons --group-directories-first "$@" }
 function la { eza -la --git --icons=$_rice_icons --group-directories-first "$@" }
 function lt { eza --tree --level=2 --icons=$_rice_icons --git-ignore "$@" }
 
-# Without a line editor (editors and agents running commands), stop here.
-[[ -o zle ]] || return 0
+# Without a keyboard attached (editors and agents running commands), stop here.
+[[ -t 0 ]] || return 0
 
 # ---- Prompt ----
 source ${${(%):-%x}:A:h}/prompt.zsh
