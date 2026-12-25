@@ -248,7 +248,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     ivec2 d = at / size;
     if (at != carrier(d, size)) return;
     seeThrough = texelFetch(iChannel0, ivec2(1, int(iResolution.y) - 2), 0).a; // the padding is always empty
-    if (seeThrough > 0.99 || covered(fragColor) > 0.02) return;                // text sits on this dot
+    if (seeThrough > 0.99 || seeThrough < 0.05) return; // solid window, or glass: no picture to see
+    if (covered(fragColor) > 0.02) return;              // text sits on this dot
 
     vec2 mid = (vec2(d) + 0.5) * float(size);
     home = fragCoord / iResolution.xy;

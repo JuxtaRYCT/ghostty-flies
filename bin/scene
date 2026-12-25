@@ -43,6 +43,8 @@ show() { # Ghostty reads this file as part of its settings (see ghostty/config)
     if n=$(position "$scene"); then
       echo "background-image = $pictures/$scene.jpg"
       echo "background-image-fit = cover"
+      # Ghostty can't show pictures behind the macOS glass style, only behind this one.
+      echo "background-blur = 20"
       # The shader reads scene and opacity from color 16, which stays black.
       printf 'palette = 16=#00%02x%02x\n' $((opacity / 5)) $((n + 1))
     fi

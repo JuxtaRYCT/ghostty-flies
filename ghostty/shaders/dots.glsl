@@ -12,7 +12,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float scene = floor(iPalette[16].b * 255.0 + 0.5);
     if (iPalette[16].r > 0.002 || scene < 1.0 || scene > 12.0) return;
     float seeThrough = texelFetch(iChannel0, ivec2(1, int(iResolution.y) - 2), 0).a;
-    if (seeThrough > 0.99) return;
+    if (seeThrough > 0.99 || seeThrough < 0.05) return;
 
     float line = iCurrentCursor.w > 4.0 ? iCurrentCursor.w : 34.0;
     int size = int(max(3.0, floor(line / DOTS_PER_LINE + 0.5)));

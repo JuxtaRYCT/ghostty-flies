@@ -35,6 +35,7 @@ quick-terminal-animation-duration = 0.1
 
 # ---- Scenery: picker on cmd+shift+s, same as ctrl+b then e ----
 # bin/scene writes that file. Needs the shaders above and a background-opacity below 1.
+# It swaps the glass for an ordinary blur, as glass hides pictures; "scene off" brings it back.
 config-file = ?~/.local/state/rice/scene.conf
 keybind = cmd+shift+s=text:\x02e
 
