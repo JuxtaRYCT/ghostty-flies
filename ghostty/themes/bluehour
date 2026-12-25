@@ -1,0 +1,26 @@
+# Blue Hour: blue-black background, cool text, pink accent
+background = #0b1020
+foreground = #dde4f5
+cursor-color = #ff6fb5
+cursor-text = #0b1020
+selection-background = #3a2a52
+selection-foreground = #ffffff
+# black / red / green / yellow
+palette = 0=#1a2238
+palette = 1=#ff6b6b
+palette = 2=#7fd6a4
+palette = 3=#f2dc7e
+# blue / magenta slot is the PINK accent / cyan / white
+palette = 4=#6ea8ff
+palette = 5=#ff6fb5
+palette = 6=#67d4f0
+palette = 7=#b9c4dc
+# bright variants
+palette = 8=#7785a6
+palette = 9=#ff9494
+palette = 10=#a3e6bf
+palette = 11=#f8e9a6
+palette = 12=#9cc4ff
+palette = 13=#ff9ccd
+palette = 14=#9ae4f7
+palette = 15=#f4f7ff

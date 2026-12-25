@@ -1,0 +1,30 @@
+# ---- Look ----
+theme = bluehour
+font-family = "JetBrainsMono Nerd Font"
+font-size = 14
+background-opacity = 0.80
+background-blur = macos-glass-regular
+unfocused-split-opacity = 0.75
+window-padding-x = 12
+window-padding-y = 10
+window-padding-balance = true
+macos-titlebar-style = tabs
+
+# ---- Dock icon: pink ghost on a blue screen ----
+macos-icon = custom-style
+macos-icon-frame = aluminum
+macos-icon-ghost-color = #ff6fb5
+macos-icon-screen-color = #0b1020,#2a4a8f
+
+# ---- Cursor: thin line ----
+cursor-style = bar
+
+# ---- Effects (order matters: smear first, so the trail glows too) ----
+# For the lightest possible terminal, comment out both lines.
+custom-shader = shaders/smear.glsl
+custom-shader = shaders/bloom.glsl
+
+# ---- Drop-down terminal, works from any app ----
+keybind = global:ctrl+backquote=toggle_quick_terminal
+quick-terminal-position = top
+quick-terminal-animation-duration = 0.1
