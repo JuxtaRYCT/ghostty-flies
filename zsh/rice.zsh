@@ -46,10 +46,21 @@ export BAT_THEME=ansi   # follow the terminal palette
 _rice_icons=never
 [[ $TERM_PROGRAM == (ghostty|tmux) ]] && _rice_icons=auto
 
+# Runs eza. In Ghostty and tmux the list can also be hovered and clicked.
+_rice_eza() { # style, eza arguments...
+  local style=$1; shift
+  if [[ -t 1 ]] && (( $+functions[_hover_run] )); then
+    _hover_run $style eza --hyperlink --color=always --icons=always --group-directories-first "$@"
+  else
+    # Without a keyboard attached eza waits for names on stdin, so name the folder.
+    [[ -t 0 || -n ${(M)@:#[^-]*} ]] || set -- "$@" .
+    eza --icons=$_rice_icons --group-directories-first "$@"
+  fi
+}
 function ls {
   # eza has no "sort by time" -t flag, so ls -lt and friends use the real ls.
   if [[ -t 1 ]] && (( ! ${@[(I)-(|[^-]*)t*]} )); then
-    eza --icons=$_rice_icons --group-directories-first "$@"
+    _rice_eza ${${${@[(r)-[^-]#l*]}:+rows}:-grid} "$@"
   else
     command ls "$@"
   fi
@@ -61,9 +72,9 @@ function cat {
     command cat "$@"
   fi
 }
-function ll { eza -l --git --icons=$_rice_icons --group-directories-first "$@" }
-function la { eza -la --git --icons=$_rice_icons --group-directories-first "$@" }
-function lt { eza --tree --level=2 --icons=$_rice_icons --git-ignore "$@" }
+function ll { _rice_eza rows -l --git "$@" }
+function la { _rice_eza rows -la --git "$@" }
+function lt { _rice_eza rows --tree --level=2 --git-ignore "$@" }
 
 # ---- Dashboard and projects ----
 path+=(~/dotfiles/bin)
@@ -75,6 +86,17 @@ function dash { if (( $# )); then command dash "$@"; else deck; fi }
 
 # ---- Prompt ----
 source ${${(%):-%x}:A:h}/prompt.zsh
+
+# ---- Animations and list hovering ----
+if [[ $TERM_PROGRAM == (ghostty|tmux) ]]; then
+  source ${${(%):-%x}:A:h}/screen.zsh
+  source ${${(%):-%x}:A:h}/animate.zsh
+  source ${${(%):-%x}:A:h}/hover.zsh
+  # Same commands as the aliases they replace, with hover and click added.
+  unalias gs gb 2>/dev/null
+  function gs { if [[ -t 1 ]]; then _hover_run git git -c color.status=always -c core.quotepath=false status "$@"; else git status "$@"; fi }
+  function gb { if [[ -t 1 ]]; then _hover_run branches git -c color.branch=always branch "$@"; else git branch "$@"; fi }
+fi
 
 # ---- Plugins (syntax colors must load last) ----
 ZSH_AUTOSUGGEST_MANUAL_REBIND=1

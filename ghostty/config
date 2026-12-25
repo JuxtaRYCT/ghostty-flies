@@ -29,3 +29,9 @@ custom-shader = shaders/bloom.glsl
 keybind = global:cmd+shift+space=toggle_quick_terminal
 quick-terminal-position = top
 quick-terminal-animation-duration = 0.1
+
+# ---- Clearing ----
+# cmd+K goes to the shell, which animates it (zsh/animate.zsh). While a program
+# is running the shell can't see the key, so cmd+shift+K clears right away.
+keybind = cmd+k=csi:107;9u
+keybind = cmd+shift+k=clear_screen
