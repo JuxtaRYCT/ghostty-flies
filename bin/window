@@ -1,0 +1,29 @@
+#!/bin/bash
+# Ghostty runs this in every new window, so the ribbon is always there.
+# Closing the window ends its session. Project sessions keep running.
+export PATH=/opt/homebrew/bin:$PATH
+command -v tmux >/dev/null || exec /bin/zsh -l
+
+# Ghostty can't see the folder inside tmux, so start where you last worked.
+dir=$PWD
+if [ "$dir" = "$HOME" ] || [ "$dir" = / ]; then
+  recent=$(tmux list-clients -F '#{client_activity} #{pane_current_path}' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+  dir=$HOME; [ -d "$recent" ] && dir=$recent
+fi
+
+read -r rows cols < <(stty size)
+name=main n=1
+until tmux new-session -d -s "$name" -x "${cols:-120}" -y "${rows:-40}" -c "$dir" 2>/dev/null; do
+  n=$((n + 1)) name=main-$n
+  if [ "$n" -gt 50 ]; then
+    echo "tmux could not start, so this is a plain shell."
+    exec /bin/zsh -l
+  fi
+done
+tmux set-option -t "=$name:" detach-on-destroy on # "exit" closes the window
+
+closed=
+trap 'closed=1' HUP TERM
+tmux attach-session -t "=$name"
+[ -n "$closed" ] && tmux kill-session -t "=$name" 2>/dev/null
+exit 0

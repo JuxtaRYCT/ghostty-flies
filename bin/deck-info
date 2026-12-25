@@ -1,4 +1,5 @@
 #!/bin/bash
+export PATH=/opt/homebrew/bin:$PATH
 # Shows fastfetch and redraws it when the split changes size.
 draw() { clear; fastfetch; }
 trap 'kill "$nap" 2>/dev/null' EXIT

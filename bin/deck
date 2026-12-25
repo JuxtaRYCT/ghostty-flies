@@ -1,4 +1,5 @@
 #!/bin/bash
+export PATH=/opt/homebrew/bin:$PATH
 # Dashboard: system info and a shell on the left, btop on the right.
 bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ -n "$TMUX" ]; then
