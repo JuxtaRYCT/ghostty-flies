@@ -1,0 +1,261 @@
+# Blue Hour: a riced macOS terminal
+
+A blue-black terminal with a pink accent, scenery that moves behind the text, a ribbon that
+shows where you are, and lists you can hover and click. It runs on
+[Ghostty](https://ghostty.org), tmux and plain zsh. There is no prompt framework and no
+plugin manager, so the shell starts in about 30 ms.
+
+![Three film scenes: plasma rain on the sun, Gulf Stream whirls and the Milky Way](docs/scenery.webp)
+
+*Previews in this document are brighter than the real thing, which defaults to 50% so text stays easy to read.*
+
+**Contents:** [Keys](#keys) · [Scenery](#scenery) · [Look](#look) · [Ribbon](#ribbon) ·
+[Hover and click](#hover-and-click) · [Tab lists](#tab-lists) · [Clearing](#clearing) ·
+[Prompt and commands](#prompt-and-commands) · [Projects and dashboard](#projects-and-dashboard) ·
+[App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
+[Files](#files) · [Credits](#credits)
+
+## Keys
+
+| Keys | What it does |
+|---|---|
+| `cmd+shift+space` | Drop-down terminal, from any app |
+| `cmd+shift+s` | Pick the scenery |
+| `cmd+K` | Glide the prompt to the top and clear everything above it, history included |
+| `ctrl+h` `j` `k` `l` | Move between splits |
+| `ctrl+r` | Search command history |
+| `ctrl+t` | Find a file, with a preview |
+
+Press `ctrl+b` first for these. The ribbon turns yellow while it waits for the second key.
+
+| Then | What it does |
+|---|---|
+| `\|` or `-` | Split to the right, or below |
+| `c` | New window in the same folder |
+| `f` | Pick a project |
+| `e` | Pick the scenery |
+| `H` `J` `K` `L` | Resize the split |
+| `ctrl+l` | Clear the screen while splits are open |
+| `r` | Reload the tmux settings |
+
+In copy mode, `v` starts a selection and `y` copies it.
+
+## Scenery
+
+28 moving scenes, drawn as fine dots behind the text. The dots dim around letters. Pick
+one with `cmd+shift+s`: every scene previews live as you move through the list, `←` and `→`
+change the opacity, `enter` keeps it and `esc` goes back.
+
+```sh
+scene                # the same list
+scene solar          # switch by name
+scene opacity 40     # 5 to 100; also: scene 40, scene +, scene -
+scene next           # also: prev, random, off, on
+```
+
+### Films
+
+Real footage that repeats without a jump.
+
+![solar, gulfstream, nightclouds, milkyway](docs/film.jpg)
+
+| Scene | What you see |
+|---|---|
+| `solar` | Plasma raining down a giant loop on the sun |
+| `gulfstream` | Whirls of the Gulf Stream |
+| `nightclouds` | Electric-blue clouds at the edge of space, filmed from a balloon |
+| `milkyway` | The Milky Way over Paranal in Chile |
+| `jellies` | A swarm of moon jellies (macOS wallpaper, not pictured) |
+| `palau` | Golden jellyfish of Palau (macOS wallpaper, not pictured) |
+
+Films are not stored in this repository. Run `film` once to download the few seconds each one
+needs. Your own videos work too, and slow, steady motion looks best:
+
+```sh
+film rain ~/rain.mp4 12 8    # name, file or link, start and length in seconds
+scene rain
+```
+
+### Drawn scenes
+
+Calculated by the graphics card, so they need no picture or film.
+
+![The ten drawn scenes](docs/drawn.jpg)
+
+### Pictures
+
+Old prints, paintings and space photographs with gentle motion.
+
+![The twelve picture scenes](docs/still.jpg)
+
+## Look
+
+- **Blue Hour theme:** blue-black background, cool text, pink accent, no orange. tmux, fzf, bat and btop follow the same colors.
+- **Glass window:** 80% opaque with macOS glass behind it. Films and pictures use an ordinary blur instead, because Ghostty can't show pictures behind glass.
+- **Soft glow** around bright text.
+- **Thin pink cursor** that leaves a short trail when it jumps.
+- **JetBrainsMono Nerd Font**, 14 pt.
+- **Dock icon:** a pink ghost on a blue screen.
+
+## Ribbon
+
+Every window has a ribbon of rounded pills along the top.
+
+- **Left:** project, folder, git branch, then your windows with an icon for the program in each. `*` means changed files, `⇡` commits to push and `⇣` commits to pull.
+- **Right:** processor and memory use, battery, date and time. Processor and memory hide in windows narrower than 120 columns.
+
+Folder and branch update as soon as you `cd`. One small C program reads processor, memory and
+battery, instead of a chain of shell commands.
+
+Each Ghostty window has its own tmux session, which starts in the folder you last worked in
+and ends when you close the window.
+
+## Hover and click
+
+After `ls`, `ll`, `la`, `lt`, `gs` or `gb`, the list responds to the mouse:
+
+- **Hover** opens a sheet that describes the item.
+- **Click** puts its name after what you have typed, such as `cd` or `git add`.
+- **Double-click** a folder to go in and list it.
+
+| Item | The sheet shows |
+|---|---|
+| Folder | Number of files and folders, size, file types as a bar, newest file, kind of project, git branch |
+| File | Size, age, number of lines and the first lines in color |
+| Image | Its dimensions |
+| Changed file, in `gs` | Lines added and removed |
+| Branch, in `gb` | The last five commits |
+
+Files that may hold secrets, such as `.env` and keys, never show their contents. Files that are
+only in the cloud are not downloaded. Scrolling and selecting text work as usual.
+
+## Tab lists
+
+`Tab` shows the choices for files, folders, branches and changed files under the prompt, with the
+same sheets and clicks.
+
+| Key | What it does |
+|---|---|
+| `tab`, `shift+tab`, arrows | Move through the list |
+| `/` | Look inside the chosen folder |
+| `enter` | Keep the choice |
+| `esc` | Go back to what you typed |
+
+Each command gets what it can use: `cd` lists only folders, `git add` only changed files, and
+`git switch` only branches. Options and everything else use zsh's own completion.
+
+## Clearing
+
+- **`clear`:** the cursor grows into a glowing line that wipes the screen in a third of a second.
+- **`cmd+K`:** the prompt glides to the top and wipes what is above it.
+
+The graphics card draws both. Inside splits, a simpler text version runs instead.
+
+## Prompt and commands
+
+The prompt has two lines: folder, branch and changes, then `❯`, which turns red after an error.
+Commands that take 2 seconds or longer show their time. Git runs in the background, so the prompt
+never waits for it.
+
+| Command | What it does |
+|---|---|
+| `ls` | Icons, with folders first |
+| `ll`, `la` | Details and git state; `la` includes hidden files |
+| `lt` | Two levels as a tree |
+| `cat file` | Syntax colors |
+| `gs`, `gb` | Git status and branches |
+| `z name` | Jump to a folder you have visited |
+| `dash` | Dashboard |
+
+Gray suggestions from your history appear as you type, and commands are colored as you write them.
+Scripts, pipes and coding agents still get the real `ls` and `cat`.
+
+## Projects and dashboard
+
+- **Projects** (`ctrl+b`, then `f`): lists the git repositories on your Desktop and opens the one you pick in its own tmux session, which keeps running when you switch away.
+- **Dashboard** (`dash`): system info with pink and blue ASCII art, a shell, and btop. btop stops while nobody is looking at it. There are four pictures to choose from: ghost, moonrise, cat and planet.
+
+## App hotkeys
+
+Hold the **right option** key. This needs [Karabiner-Elements](https://karabiner-elements.pqrs.org),
+and the window keys also need [Rectangle](https://rectangleapp.com) with its default shortcuts.
+
+| Key | Opens | Key | Opens |
+|---|---|---|---|
+| `T` | Ghostty | `C` | Claude |
+| `B` | Chrome | `S` | Spotify |
+| `D` | Dia | `O` | Obsidian |
+| `A` | Arc | `M` | Telegram |
+| `W` | WhatsApp | `F` | Figma |
+
+| Key | Window |
+|---|---|
+| `←` `→` | Left or right half |
+| `↑` | Fill the screen |
+| `↓` | Back to its old size |
+| `enter` | Next display |
+
+## Setup
+
+This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
+
+1. Install the tools. The two small C programs also need Apple's command line tools (`xcode-select --install`).
+
+   ```sh
+   brew install tmux fzf eza bat zoxide ripgrep btop fastfetch ffmpeg zsh-autosuggestions zsh-fast-syntax-highlighting
+   brew install --cask ghostty font-jetbrains-mono-nerd-font karabiner-elements rectangle
+   ```
+
+2. Get the files. The folder must be `~/dotfiles`.
+
+   ```sh
+   git clone https://github.com/JuxtaRYCT/dotflies.git ~/dotfiles
+   ```
+
+3. Link the settings. Move your own folders with these names out of `~/.config` first.
+
+   ```sh
+   mkdir -p ~/.config
+   for app in ghostty tmux fastfetch btop karabiner; do ln -s ~/dotfiles/$app ~/.config/$app; done
+   echo 'source ~/dotfiles/zsh/rice.zsh' >> ~/.zshrc
+   ```
+
+4. In the last line of `ghostty/config`, change `/Users/juxtar` to your home folder.
+5. Open Ghostty, run `film` to get the film scenes, then press `cmd+shift+s`. The drop-down terminal needs Accessibility permission, which macOS asks for.
+
+## Change it or turn it off
+
+| To change | Do this |
+|---|---|
+| Scenery | `scene off` |
+| Clear animations | Put `RICE_ANIMATE=0` in `~/.zshrc` |
+| Prompt, commands and lists | Delete the `source` line in `~/.zshrc` |
+| Ribbon and tmux in every window | Delete the `command` line in `ghostty/config` |
+| Glow strength | `STRENGTH` in `ghostty/shaders/bloom.glsl` |
+| Cursor trail | `TRAIL` in `ghostty/shaders/light.glsl` |
+| Shape of the ribbon | The `CAP` and `JOIN` lines in `tmux/tmux.conf` |
+| Colors | `ghostty/themes/bluehour`; the ribbon has its own at the top of its section in `tmux/tmux.conf` |
+| Dashboard picture | `source` in `fastfetch/config.jsonc` |
+| Folders searched for projects | `roots` in `bin/proj` |
+
+**What the effects cost:** on an M5 Pro at 3024 × 1964, all effects take 1.3 ms per frame, and
+2.0 to 2.4 ms with a scene. A 120 Hz display allows 8.3 ms. A film also needs about 100 MB of memory.
+
+## Files
+
+| Folder | What is in it |
+|---|---|
+| `ghostty/` | Settings, theme, shaders (glow, trail, clearing, scenery) and scene pictures |
+| `tmux/` | Ribbon, splits and keys |
+| `zsh/` | Prompt, commands, hovering, Tab lists and clear animations |
+| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard) and helpers |
+| `src/` | C programs that fill the ribbon and pack films |
+| `karabiner/`, `btop/`, `fastfetch/` | Hotkeys, system monitor and dashboard info |
+
+## Credits
+
+Inspired by linkarzu's [macOS Ricing for Power Users](https://www.youtube.com/watch?v=8pqFtkQip4I).
+
+Films: NASA's Goddard Space Flight Center/SDO, NASA's Scientific Visualization Studio, NASA/PMC Turbo and
+ESO/B. Tafreshi ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), all recolored and turned into dots.
+Every picture and film is listed with its source in [ghostty/scenes/CREDITS.md](ghostty/scenes/CREDITS.md).
