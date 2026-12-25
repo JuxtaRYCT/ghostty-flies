@@ -22,13 +22,14 @@ float solid(vec4 c) {
     return clamp((c.a - seeThrough) / (1.0 - seeThrough), 0.0, 1.0);
 }
 
-// The background at p, which may be a picture (see scenery.glsl): looks past text.
+// The background at p, which may be a picture or film: looks past text. It moves
+// in steps of 4 pixels, as each block of 4x4 holds the frames of a film.
 vec4 behind(vec2 p, vec4 blank) {
     if (seeThrough > 0.99) return blank;
     vec4 c = texelFetch(iChannel0, ivec2(clamp(p, vec2(0.5), iResolution.xy - 0.5)), 0);
     for (int i = 0; i < 14 && solid(c) > 0.02; i++) {
-        float a = float(i) * 2.39996, r = 2.0 + float(i) * iCurrentCursor.w * 0.045;
-        c = texelFetch(iChannel0, ivec2(clamp(p + vec2(cos(a), sin(a)) * r, vec2(0.5), iResolution.xy - 0.5)), 0);
+        float a = float(i) * 2.39996, r = 1.0 + float(i) * iCurrentCursor.w * 0.012;
+        c = texelFetch(iChannel0, ivec2(clamp(p + 4.0 * round(vec2(cos(a), sin(a)) * r), vec2(0.5), iResolution.xy - 0.5)), 0);
     }
     return solid(c) > 0.02 ? vec4(iBackgroundColor * seeThrough, seeThrough) : c;
 }

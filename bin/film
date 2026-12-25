@@ -1,0 +1,71 @@
+#!/bin/bash
+# Makes moving scenery out of real film, for "scene". Needs ffmpeg.
+#   film                  make every film in ghostty/scenes/films.txt that is missing
+#   film solar            make one of them again
+#   film rain ~/rain.mp4 12 8       your own: name, video or link, start and length in
+#                                   seconds, and maybe how long to play it and how pink (0 to 1)
+# A film has 48 pictures that fade into each other and repeats without a jump.
+# Slow, steady motion works best. How it is packed: src/film.c.
+export PATH=/opt/homebrew/bin:$PATH
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+films=${XDG_DATA_HOME:-$HOME/.local/share}/rice/films
+wallpapers="$HOME/Library/Application Support/com.apple.wallpaper/aerials"
+packer=~/.cache/rice/film
+wide=760 high=492 # dots, for a 3040x1968 picture; ghostty/shaders/dots.glsl knows the width
+
+fail() { echo "film: $*" >&2; exit 1; }
+trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; echo "${s%"${s##*[![:space:]]}"}"; }
+
+make_film() { # name about start seconds play pink crop source
+  local name=$1 about=$2 start=$3 seconds=$4 play=$5 pink=$6 crop=$7 source=$8 fast=() tmp shot
+  if [[ $source == apple:* ]]; then
+    shot=${source#apple:}
+    source=$(/usr/bin/jq -r --arg shot "$shot" '.assets[] | select(.shotID == $shot) | .id + " " + .["url-4K-SDR-240FPS"]' \
+      "$wallpapers/manifest/entries.json" 2>/dev/null)
+    [ -n "$source" ] || { echo "$name: this Mac has no such wallpaper"; return 1; }
+    # Already downloaded by macOS? Otherwise only the part that is needed is loaded.
+    if [ -r "$wallpapers/videos/${source%% *}.mov" ]; then source="$wallpapers/videos/${source%% *}.mov"; else source=${source#* }; fi
+    fast=(-hwaccel videotoolbox)
+  fi
+  tmp=$(mktemp -d "$films/.$name.XXXXXX") || return 1
+  # 48 pictures and 12 more that melt the end into the beginning. Each is the
+  # average of the time it stands for, like in a film camera.
+  if ffmpeg -v error -nostdin "${fast[@]}" -ss "$start" -t "$(echo "$seconds + 0.5" | bc)" -i "$source" -an \
+    -vf "${crop:+crop=$crop,}fps=60,scale=$wide:$high:force_original_aspect_ratio=increase:flags=area,crop=$wide:$high,tmix=frames=$(printf %.0f "$seconds"),fps=60/$seconds" \
+    -frames:v 60 -fps_mode passthrough -pix_fmt rgb24 -f rawvideo - |
+    "$packer" $wide $high 48 12 "$pink" "$tmp/$name.png" "$tmp/$name.colors"; then
+    echo "const float SECONDS = $(printf %.1f "$play");" >>"$tmp/$name.colors"
+    echo "$about" >"$tmp/$name.txt"
+    rm -f "$films/$name.glsl" # bin/scene puts it together again
+    mv "$tmp/$name".* "$films/" && echo "$name: done"
+  else
+    echo "$name: failed"
+  fi
+  rm -rf "$tmp"
+  [ -r "$films/$name.png" ]
+}
+
+command -v ffmpeg >/dev/null || fail "needs ffmpeg (brew install ffmpeg)"
+mkdir -p "$films" ~/.cache/rice
+[ "$packer" -nt "$root/src/film.c" ] || /usr/bin/cc -O2 -Wall "$root/src/film.c" -lz -o "$packer" || fail "could not build src/film.c"
+
+if [ $# -ge 2 ]; then
+  [[ $1 =~ ^[a-z0-9_-]+$ ]] || fail "a name has only small letters, digits, - and _"
+  [[ ${3:-0} =~ ^[0-9.]+$ && ${4:-10} =~ ^[0-9.]+$ && ${5:-14} =~ ^[0-9.]+$ && ${6:-.7} =~ ^[0-9.]+$ ]] || fail "start, length, time to play and pink are numbers"
+  "$root/bin/scene" has "$1" && [ ! -r "$films/$1.png" ] && fail "there is already a scene called $1"
+  make_film "$1" "your film" "${3:-0}" "${4:-10}" "${5:-14}" "${6:-.7}" "" "$2"
+  exit
+fi
+
+known='' some=''
+while IFS='|' read -r name about start seconds play pink crop source; do
+  name=$(trim "$name")
+  [[ -z $name || $name == \#* ]] && continue
+  known+=" $name"
+  [ -z "$1" ] && [ -r "$films/$name.png" ] && continue
+  [ -z "$1" ] || [ "$1" = "$name" ] || continue
+  some=yes
+  make_film "$name" "$(trim "$about")" "$(trim "$start")" "$(trim "$seconds")" "$(trim "$play")" "$(trim "$pink")" "$(trim "$crop")" "$(trim "$source")" &
+done <"$root/ghostty/scenes/films.txt"
+[ -n "$some" ] || { [ -z "$1" ] && echo "All films are there:$known" && exit; fail "unknown film. There are:$known"; }
+wait

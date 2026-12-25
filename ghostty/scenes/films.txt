@@ -1,0 +1,14 @@
+# Films that bin/film turns into moving scenery. They are not part of this
+# repository: "film" downloads the few seconds it needs and packs them.
+# Lines starting with "apple:" are macOS's own moving wallpapers, by their name
+# in the wallpaper list on this Mac.
+#
+# name | what it shows | start | seconds of film | seconds to play it | pink | crop | source
+#
+# "pink" says how far colors move from the film's own (0) to blue and pink (1).
+solar | plasma rain on the sun, NASA | 110 | 24 | 14 | 1 | | https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a011100/a011168/11168_Raining_Loops_H264_1920x1080_29-97.mov
+gulfstream | Gulf Stream whirls, NASA | 248 | 9 | 14 | 1 | | https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a005400/a005425/perpetual_ocean2_CLOSE_096_temperature_1080p30.mp4
+nightclouds | electric-blue night clouds, NASA balloon | 3 | 14 | 14 | .6 | 800:518:808:600 | https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a013000/a013073/pmc_turbo_video_2.mp4
+milkyway | Milky Way over Paranal, ESO/B. Tafreshi | 2 | 3 | 14 | .8 | | https://cdn.eso.org/videos/hd_1080p25_screen/uhd_yb_paranal_01.mp4
+jellies | swarm of moon jellies, macOS | 120 | 9 | 12 | .6 | | apple:A003_C014
+palau | golden jellies of Palau, macOS | 200 | 24 | 16 | .8 | | apple:PA_A002_C009

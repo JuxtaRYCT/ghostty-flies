@@ -1,4 +1,4 @@
-// Moving scenery behind the text, step 1 of 2: works out the color of each dot
+// Moving scenery made of pictures, step 1 of 2: works out the color of each dot
 // and fades it around text, so that stays easy to read. Step 2 (dots.glsl)
 // paints the dots. Pick a scene with "scene".
 //
@@ -7,7 +7,7 @@
 // see-through, which tells them apart: background-opacity must stay below 1.
 //
 // bin/scene also sets terminal color 16, which is black, to #00LLNN: NN is the
-// scene (0 = off) and LL its opacity in steps of 5%.
+// scene (1 to 12 here) and LL its opacity in steps of 5%.
 const float DOTS_PER_LINE = 9.0;  // dots per line of text: more = finer picture (same in dots.glsl)
 const float NEAR_TEXT = 0.10;     // how much of a dot is left right next to text
 const float SHAPE = 1.6;          // width / height of the pictures
@@ -15,7 +15,7 @@ const float SHAPE = 1.6;          // width / height of the pictures
 const vec3 PINK = vec3(1.0, 0.435, 0.710);
 const vec3 BLUE = vec3(0.431, 0.659, 1.0);
 
-// Each dot has one pixel that carries its color from scenery.glsl to dots.glsl.
+// Each dot has one pixel that carries its color from here to dots.glsl.
 // Four dots keep theirs together where they meet, which graphics cards like.
 ivec2 carrier(ivec2 d, int size) { return d * size + (1 - (d & 1)) * (size - 1); }
 

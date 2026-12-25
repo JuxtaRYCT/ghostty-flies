@@ -1,19 +1,35 @@
 #!/bin/bash
-# Moving scenery behind the terminal: old prints, paintings and space pictures
-# (ghostty/scenes), turned into dots that move by ghostty/shaders/scenery.glsl.
+# Moving scenery behind the terminal, painted with dots by ghostty/shaders:
+# films (bin/film makes them), scenes drawn by formulas, and old prints and space
+# pictures (ghostty/scenes).
 #   scene                 pick from a list, with live preview (← → opacity)
-#   scene medusa          switch to one by name
+#   scene jellies         switch to one by name
 #   scene opacity 40      how strong it is, 5 to 100; also "scene 40", "scene +", "scene -"
 #   scene next | prev | random | off | on
 export PATH=/opt/homebrew/bin:$PATH
-names=(medusa jellyfish nocturne crystal meteors saturn church aurora plankton jupiter river alley)
-about=("deep-sea medusa, 1904" "glowing jellyfish, 1904" "Stockholm street lamps, 1902" "crystal castle in the sea, 1914"
+drawn=(aurora tahoe sequoia sonoma ventura monterey bigsur catalina mojave earthrise)
+drawn_about=("northern lights, cabin" "moonlit lake" "forest, fireflies" "windy green hills" "blooming flower"
+  "flowing canyons" "surf at sunset" "island lighthouse" "dunes, milky way" "Earth from the moon")
+pictures=(medusa jellyfish nocturne crystal meteors saturn church beams plankton jupiter river alley)
+pictures_about=("deep-sea medusa, 1904" "glowing jellyfish, 1904" "Stockholm street lamps, 1902" "crystal castle in the sea, 1914"
   "meteor storm, 1868" "Saturn against the sun" "snow on a mining town, 1904" "aurora beams, 1872"
   "plankton around Gotland" "Jupiter's storm bands" "dusk on the Chikugo, 1927" "Tokyo alley after rain, 1929")
 usual=50 # opacity
 self=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scene
-pictures=${self%/bin/scene}/ghostty/scenes
+ghostty=${self%/bin/scene}/ghostty
+films=${XDG_DATA_HOME:-$HOME/.local/share}/rice/films
 state=${XDG_STATE_HOME:-$HOME/.local/state}/rice/scene
+
+# One list of everything: films first, then drawn scenes, then pictures.
+names=() about=() number=() # the number tells the shaders which scene it is
+for file in "$films"/*.png; do
+  [ -r "${file%.png}.colors" ] || continue
+  name=${file##*/} text=film
+  [ -r "${file%.png}.txt" ] && read -r text <"${file%.png}.txt"
+  names+=("${name%.png}") about+=("film   $text") number+=(128)
+done
+for i in "${!drawn[@]}"; do names+=("${drawn[i]}") about+=("drawn  ${drawn_about[i]}") number+=($((65 + i))); done
+for i in "${!pictures[@]}"; do names+=("${pictures[i]}") about+=("still  ${pictures_about[i]}") number+=($((1 + i))); done
 
 scene=medusa opacity=$usual last=medusa
 [ -r "$state" ] && read -r scene opacity last <"$state"
@@ -36,17 +52,32 @@ opacity=$(fit "$opacity")
 position "$last" >/dev/null || last=medusa
 
 show() { # Ghostty reads this file as part of its settings (see ghostty/config)
-  local n
+  local n step
   mkdir -p "${state%/*}"
   {
     echo "# Written by bin/scene."
     if n=$(position "$scene"); then
-      echo "background-image = $pictures/$scene.jpg"
-      echo "background-image-fit = cover"
+      n=${number[n]}
+      if [ "$n" -eq 128 ]; then
+        step=$films/$scene.glsl
+        [ "$step" -nt "$ghostty/shaders/film.glsl" ] ||
+          { cat "$films/$scene.colors" "$ghostty/shaders/film.glsl" >"$step.$$" && mv "$step.$$" "$step"; }
+        # Shown pixel by pixel, as every pixel holds its own part of the film.
+        printf 'background-image = %s\nbackground-image-fit = none\n' "$films/$scene.png"
+        printf 'background-image-position = top-center\nbackground-image-repeat = true\n'
+      elif [ "$n" -gt 64 ]; then
+        step=$ghostty/shaders/drawn.glsl
+      else
+        step=$ghostty/shaders/pictures.glsl
+        printf 'background-image = %s\nbackground-image-fit = cover\n' "$ghostty/scenes/$scene.jpg"
+      fi
       # Ghostty can't show pictures behind the macOS glass style, only behind this one.
-      echo "background-blur = 20"
-      # The shader reads scene and opacity from color 16, which stays black.
-      printf 'palette = 16=#00%02x%02x\n' $((opacity / 5)) $((n + 1))
+      [ "$n" -gt 64 ] && [ "$n" -lt 128 ] || echo "background-blur = 20"
+      # The effects from ghostty/config again, with the scenery in the middle.
+      echo "custom-shader ="
+      printf 'custom-shader = %s\n' "$ghostty/shaders/clear.glsl" "$step" "$ghostty"/shaders/{dots,light,bloom}.glsl
+      # The shaders read scene and opacity from color 16, which stays black.
+      printf 'palette = 16=#00%02x%02x\n' $((opacity / 5)) "$n"
     fi
   } >"$state.conf.$$" && mv "$state.conf.$$" "$state.conf"
   # This signal makes the Ghostty app (1.3 or newer) read its settings again.
@@ -71,8 +102,9 @@ pick() {
   local i choice
   choice=$({ for i in "${!names[@]}"; do printf '%-10s \033[90m%s\033[0m\n' "${names[i]}" "${about[i]}"; done
     printf '%-10s \033[90m%s\033[0m\n' off "plain background"; } |
-    fzf --ansi --height=100% --border=none --no-info --prompt='❯ ' --header="$(header)" \
+    fzf --ansi --exact --height=100% --border=none --no-info --prompt='❯ ' --header="$(header)" \
       --bind "load:pos($(($(position "$scene" || echo ${#names[@]}) + 1)))" \
+      --bind "change:first" \
       --bind "focus:execute-silent('$self' preview {1})" \
       --bind "right:transform-header('$self' fade +10 {1})" --bind "left:transform-header('$self' fade -10 {1})")
   [ -r "$state" ] && read -r _ opacity _ <"$state" # the arrows may have changed it
@@ -90,6 +122,7 @@ case ${1:-pick} in
   next) step 1; save; show ;;
   prev) step -1; save; show ;;
   random) step $((RANDOM % (${#names[@]} - 1) + 1)); save; show ;;
+  has) position "$2" >/dev/null ;;     # for bin/film
   off) save; scene=off; save; show ;;
   on) scene=$last; save; show ;;
   *)
