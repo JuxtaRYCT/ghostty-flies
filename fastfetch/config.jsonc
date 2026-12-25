@@ -3,7 +3,7 @@
   // Other pictures in art/: moonrise, cat, ghost, planet
   "logo": {
     "type": "file-raw",
-    "source": "~/.config/fastfetch/art/moonrise.txt",
+    "source": "~/.config/fastfetch/art/ghost.txt",
     "width": 34,
     "height": 17,
     "padding": { "top": 1, "left": 1, "right": 3 }
