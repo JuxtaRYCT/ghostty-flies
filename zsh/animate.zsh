@@ -5,7 +5,7 @@
 # terminals the shader can't be used, so a simpler text version runs instead.
 zmodload zsh/zselect
 : ${RICE_ANIMATE:=1}
-typeset -gi _rice_wipe_time=62 _rice_glide_time=47   # hundredths of a second
+typeset -gi _rice_wipe_time=35 _rice_glide_time=27   # hundredths of a second
 typeset -ga _glow
 
 # Build a pink-to-blue line in four strengths, bright to faint.
@@ -113,7 +113,7 @@ _rice_row() { # sets REPLY to the cursor's row; the terminal must be in raw mode
 
 _rice_wipe_text() {
   emulate -L zsh
-  local -i frames=30 tail=14 i k x last=1 r from
+  local -i frames=18 tail=14 i k x last=1 r from
   local -F p; local out bar; local -a fade
   for (( k = 1; k <= tail; k++ )); do   # background colors, faint to pink
     fade+=($'\e['"48;2;$(( 11 + 130 * k * k / (tail * tail) ));$(( 16 + 55 * k * k / (tail * tail) ));$(( 32 + 85 * k * k / (tail * tail) ))m ")

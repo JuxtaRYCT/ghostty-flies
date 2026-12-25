@@ -16,12 +16,14 @@ _rice_dump=($_rice_cache/zcompdump(N.mh-24))
 if (( $#_rice_dump )); then
   compinit -C -d $_rice_cache/zcompdump
 else
-  compinit -i -d $_rice_cache/zcompdump && touch $_rice_cache/zcompdump
+  compinit -i -d $_rice_cache/zcompdump && touch $_rice_cache/zcompdump && zcompile $_rice_cache/zcompdump
 fi
 unset _rice_dump
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
-zstyle ':completion:*' list-colors 'di=34' 'ln=36' 'ex=32' 'ma=30;45'
+# Every type gets a readable color; zsh's own defaults include blue on green.
+zstyle ':completion:*' list-colors 'di=34' 'tw=34' 'ow=34' 'st=34' 'ln=36' 'or=31' 'ex=32' 'su=32' 'sg=32' \
+  'so=35' 'pi=33' 'bd=33' 'cd=33' 'ma=30;45'
 
 # ---- Tools ----
 # Save each tool's init script, so starting a shell doesn't run the tool.
@@ -77,6 +79,7 @@ function la { _rice_eza rows -la --git "$@" }
 function lt { _rice_eza rows --tree --level=2 --git-ignore "$@" }
 
 # ---- Dashboard and projects ----
+typeset -U path
 path+=(~/dotfiles/bin)
 # "dash" alone opens the dashboard. With arguments it is still the system shell.
 function dash { if (( $# )); then command dash "$@"; else deck; fi }
@@ -92,6 +95,7 @@ if [[ $TERM_PROGRAM == (ghostty|tmux) ]]; then
   source ${${(%):-%x}:A:h}/screen.zsh
   source ${${(%):-%x}:A:h}/animate.zsh
   source ${${(%):-%x}:A:h}/hover.zsh
+  source ${${(%):-%x}:A:h}/tab.zsh
   # Same commands as the aliases they replace, with hover and click added.
   unalias gs gb 2>/dev/null
   function gs { if [[ -t 1 ]]; then _hover_run git git -c color.status=always -c core.quotepath=false status "$@"; else git status "$@"; fi }

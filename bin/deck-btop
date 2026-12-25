@@ -2,8 +2,12 @@
 export PATH=/opt/homebrew/bin:$PATH
 # Runs btop only while someone is looking at the dashboard.
 watched() { [ "$(tmux display-message -p -t "$TMUX_PANE" '#{session_attached}')" != 0 ]; }
+session=$(tmux display-message -p -t "$TMUX_PANE" '#{session_name}')
+for event in client-attached client-session-changed; do
+  tmux set-hook -t "=$session:" "$event" 'wait-for -S dash-shown'
+done
 while :; do
-  until watched; do sleep 1; done
+  until watched; do tmux wait-for dash-shown || sleep 1; done
   (while sleep 5; do watched || { pkill -P $$ -x btop; exit; }; done) & guard=$!
   btop
   pkill -P "$guard" 2>/dev/null; kill "$guard" 2>/dev/null; wait "$guard" 2>/dev/null

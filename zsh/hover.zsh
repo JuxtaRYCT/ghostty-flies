@@ -1,4 +1,4 @@
-# Mouse support for lists. After ls, ll, la, lt, gs or gb:
+# Mouse support for lists. After ls, ll, la, lt, gs or gb (tab.zsh adds Tab lists):
 #   hover         a sheet under the prompt describes the item
 #   click         puts the name after what you've typed (cd, git add, ...)
 #   double-click  on a folder goes into it and lists it
@@ -12,18 +12,52 @@ typeset -ga _hov_row _hov_from _hov_to _hov_col _hov_kind _hov_path _hov_raw _ho
 typeset -gA _hov_cache
 typeset -gi _hov_armed=0 _hov_last=0 _hov_on=0 _hov_total=0 _hov_width=0 _hov_top=0
 typeset -gi _hov_item=0 _hov_sheet=0 _hov_px=0 _hov_py=0 _hov_clicked=0 _hov_fresh=0
+typeset -gi _hov_above=0   # items up to this one are in the list above the prompt, the rest in a Tab list
 typeset -gF _hov_when=0
 typeset -g _hov_buffer= _hov_title=
 typeset -gi _hov_height=8
 
 # ---- Reading a list ----
 _hover_run() { # style, command...
-  local style=$1 out code; shift
+  local style=$1 out code arg whole= tree=; local -a bases files; shift
+  # Which folders is this a list of? _hover_place needs to know.
+  [[ -n ${(M)@:#(--tree|-T*|-[^-]*T*)} ]] && tree=1
+  [[ -n ${(M)@:#(--list-dirs|--directory|-d*|-[^-]*d*)} ]] && whole=1
+  for arg in "${(@)@[2,-1]:#-*}"; do
+    if [[ -d $arg && -z $whole ]]; then bases+=("${arg:a}"); elif [[ -e $arg || -L $arg ]]; then files+=("${arg%/}"); fi
+  done
+  (( $#bases + $#files )) || bases=("$PWD")
   out=$(COLUMNS=$COLUMNS "$@"; print -n "x$?")
   code=${out##*x} out=${out%x*}
   print -rn -- "$out"
   [[ -t 0 && -t 1 ]] && _hover_parse $style "$out"
   return $code
+}
+
+# eza's links point at what a symlink leads to. Clicking must give the symlink
+# itself, so work out the path from the name and the folder being listed.
+_hover_place() { # name on screen, linked path, column; sets REPLY, empty when unsure
+  local name=$1 b i; local -a found
+  case $name in \'*\'|\"*\") name=${name[2,-2]} ;; esac
+  REPLY=
+  if [[ -n $tree ]]; then
+    for (( i = $#_hov_path; i > 0; i-- )); do
+      (( tree_col[i] < $3 )) && { REPLY=$_hov_path[i]/$name; break; }
+    done
+    tree_col+=($3)
+    (( i )) || REPLY=$2
+  elif (( ${files[(Ie)$name]} )); then REPLY=${name:a}
+  else
+    for b in "${(@)bases}"; do [[ -e $b/$name || -L $b/$name ]] && found+=("${b%/}/$name"); done
+    REPLY=$found[1]
+    if (( $#found > 1 )); then
+      for b in "${(@)found}"; do [[ ${b:A} == "${2:A}" ]] && { REPLY=$b; break; }; done
+    fi
+  fi
+  [[ -e $REPLY || -L $REPLY ]] && return
+  # Names with unusual characters are shown escaped, so use the link for those.
+  REPLY=; [[ $name == *\\* || $name == "${2:t}" ]] && REPLY=$2
+  return 0
 }
 
 _hover_add() { # row, column (from 0), width, style, kind, path, raw, name
@@ -36,12 +70,12 @@ _hover_add() { # row, column (from 0), width, style, kind, path, raw, name
   fi
 }
 
-_hover_parse() { # style, text
+_hover_parse() { # style, text, and "add" to keep the items already there
   emulate -L zsh; setopt extended_glob
   local style=$1 line part text sgr raw url name plain link=']8;;' color=$'\e''\[[0-9;]#m'
-  local -a lines parts match mbegin mend
+  local REPLY; local -a lines parts match mbegin mend tree_col
   local -i row=0 col start
-  _hov_row=() _hov_from=() _hov_to=() _hov_col=() _hov_kind=() _hov_path=() _hov_raw=() _hov_name=() _hov_cache=()
+  [[ -n $3 ]] || _hov_row=() _hov_from=() _hov_to=() _hov_col=() _hov_kind=() _hov_path=() _hov_raw=() _hov_name=() _hov_cache=()
   lines=("${(@f)2}")
   [[ -z $lines[-1] ]] && lines[-1]=()
   (( $#lines > LINES )) && lines=("${(@)lines[-LINES,-1]}")
@@ -59,7 +93,8 @@ _hover_parse() { # style, text
               if [[ $url == file://* ]]; then
                 url=/${${url#file://}#*/}
                 url=${${url//\\/\\\\}//(#b)\%([0-9A-Fa-f][0-9A-Fa-f])/\\x$match[1]}
-                _hover_add $row $start $(( col - start )) $style file "${(g::)url}" "$raw" "$name"
+                _hover_place "$name" "${(g::)url}" $start
+                [[ -n $REPLY ]] && _hover_add $row $start $(( col - start )) $style file "$REPLY" "$raw" "$name"
               fi
               url=''; continue ;;
             '['*)
@@ -91,9 +126,10 @@ _hover_parse() { # style, text
         [[ $plain == (#b)[*+\ ]' '([^\ \(]##)* ]] && _hover_add $row 2 ${(m)#match[1]} rows branch "${match[1]#remotes/}" "$sgr$match[1]" "$match[1]"
         col=${(m)#plain} ;;
     esac
-    (( col > COLUMNS )) && (( row += (col - 1) / COLUMNS ))
+    [[ -z $3 ]] && (( col > COLUMNS )) && (( row += (col - 1) / COLUMNS ))
   done
-  _hov_total=$row
+  [[ -n $3 ]] && return 0
+  _hov_total=$row _hov_above=$#_hov_path
   (( _hov_armed = $#_hov_path > 0 ))
 }
 
@@ -239,7 +275,7 @@ _hover_describe() { # fills _hov_title and _hov_lines, remembering earlier answe
 
 # ---- Drawing ----
 _hover_paint() { # item, on or off
-  local -i r=$(( _hov_top + _hov_row[$1] ))
+  local -i r=$(( ($1 > _hov_above ? _scr_below - 1 : _hov_top) + _hov_row[$1] ))
   (( $1 && r >= 1 && r <= LINES )) || return 0
   local text=$_hov_raw[$1]
   [[ $2 == on ]] && text=$'\e[0;1;30;45m'"${(V)_hov_name[$1]}"$'\e[0m'
@@ -256,14 +292,14 @@ _hover_show() {
   local -i i=$1 width=$(( COLUMNS > 104 ? 100 : COLUMNS - 4 )) r k fill
   local out line
   _hover_describe $i
-  r=$_scr_below; fill=$(( width - ${(m)#_hov_title} - 5 )); (( fill < 0 )) && fill=0
+  r=$(( _scr_below + _tab_rows )); fill=$(( width - ${(m)#_hov_title} - 5 )); (( fill < 0 )) && fill=0
   out=$'\e[?2026h\e7\e[?25l\e[?7l\e['"$r;1H"$'\e[J  \e[90m╭─ \e[1;35m'"$_hov_title "$'\e[0;90m'"${(l:$fill::─:)}"$'\e['"$(( width + 2 ))G╮"$'\e[K'
   for line in "${(@)_hov_lines[1,6]}"; do
     out+=$'\e['"$(( ++r ));1H"$'  \e[90m│\e[0m '"$line"$'\e[0;90m\e['"$(( width + 2 ))G│"$'\e[K'
   done
   out+=$'\e['"$(( ++r ));1H  ╰${(l:$(( width - 2 ))::─:)}╯"$'\e[0m\e[?7h\e8\e[?25h\e[?2026l'
   print -rn -- "$out" > $TTY
-  _hov_sheet=$_scr_below _hov_buffer=$BUFFER
+  _hov_sheet=$(( _scr_below + _tab_rows )) _hov_buffer=$BUFFER
 }
 
 _hover_scroll() { # move everything up to free rows under the prompt
@@ -275,11 +311,11 @@ _hover_at() { # column, row, and "again" after making room
   _scr_layout || return
   _hov_top=$(( _scr_arrow - _scr_above - 1 - _hov_total ))
   for (( i = 1; i <= $#_hov_row; i++ )); do
-    (( _hov_top + _hov_row[i] == y && x >= _hov_from[i] && x <= _hov_to[i] )) && { hit=$i; break; }
+    (( (i > _hov_above ? _scr_below - 1 : _hov_top) + _hov_row[i] == y && x >= _hov_from[i] && x <= _hov_to[i] )) && { hit=$i; break; }
   done
   if (( ! hit )); then
     # Between two names the sheet stays. Outside the list it goes away.
-    if (( _hov_item && (y <= _hov_top || y > _hov_top + _hov_total) )); then
+    if (( _hov_item && (y <= _hov_top || y > _hov_top + _hov_total) && (y < _scr_below || y >= _scr_below + _tab_rows) )); then
       _hover_paint $_hov_item off; _hover_hide; _hov_item=0
     fi
     return
@@ -287,7 +323,7 @@ _hover_at() { # column, row, and "again" after making room
   (( hit == _hov_item && _hov_sheet )) && return
 
   if (( LINES >= 18 )); then
-    need=$(( _scr_below + _hov_height - 1 - LINES ))
+    need=$(( _scr_below + _tab_rows + _hov_height - 1 - LINES ))
     if (( need > 0 )) && [[ -z $3 ]]; then
       # Not enough room below: scroll once, then look again under the pointer.
       _hover_paint $_hov_item off; _hov_item=0
@@ -306,6 +342,8 @@ _hover_at() { # column, row, and "again" after making room
 _hover_click() {
   emulate -L zsh; setopt extended_glob
   local -i i=$_hov_item; (( i )) || return
+  (( i > _hov_above )) && { _tab_click $i; return; }
+  (( _tab_on )) && _tab_close
   local p=$_hov_path[i] kind=$_hov_kind[i] rel word
   if [[ $kind == branch ]]; then rel=$p
   elif [[ $p == $PWD ]]; then rel=.
@@ -360,6 +398,7 @@ _hover_mouse() {
 _hover_legacy() { local k; read -t 0.2 -k 3 k; } # swallow old-style mouse reports
 
 _hover_stop() {
+  (( _tab_on )) && _tab_close
   (( _hov_on )) || return 0
   _hover_paint $_hov_item off; _hover_hide
   _hov_on=0 _hov_item=0
@@ -383,9 +422,9 @@ _hover_finish() {
   _scr_where   # wait until the terminal has stopped sending mouse reports
   return 0
 }
-_hover_redraw() { # typing hides the sheet
-  (( _hov_sheet )) && [[ $BUFFER != $_hov_buffer ]] && _hover_hide
-  return 0
+_hover_redraw() { # typing hides the sheet and the Tab list
+  (( _hov_sheet || _tab_on )) && [[ $BUFFER != "$_hov_buffer" ]] || return 0
+  if (( _tab_on )); then _tab_close; else _hover_hide; fi
 }
 _hover_preexec() { # only trust positions when the list is the last thing printed
   local -a last=(${=1##*[;|&$'\n']})
@@ -396,7 +435,8 @@ _hover_preexec() { # only trust positions when the list is the last thing printe
 _hover_precmd() { # ctrl+C skips the normal ending, so tidy up here
   (( _hov_on )) || return 0
   print -rn -- $'\e[?1003l\e[?1006l\e[J' > $TTY
-  _hov_on=0 _hov_sheet=0 _hov_item=0
+  (( _tab_keys )) && KEYTIMEOUT=$_tab_timeout
+  _hov_on=0 _hov_sheet=0 _hov_item=0 _tab_on=0 _tab_rows=0 _tab_keys=0
 }
 _hover_exit() { (( _hov_on )) && print -rn -- $'\e[?1003l\e[?1006l' > $TTY; return 0 }
 

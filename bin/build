@@ -1,0 +1,6 @@
+#!/bin/bash
+# Builds the ribbon helper. tmux runs this when the helper is missing or out of date.
+dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+mkdir -p ~/.cache/rice
+/usr/bin/cc -O2 -Wall -framework IOKit -framework CoreFoundation "$dir/src/ribbon.c" -o ~/.cache/rice/ribbon.new &&
+  mv ~/.cache/rice/ribbon.new ~/.cache/rice/ribbon

@@ -4,8 +4,8 @@
 // code for a moment: red 255, green 64 (wipe) or 72 (glide), and blue holding
 // the cursor's row. The real clearing happens after the animation, in one step.
 // On macOS y grows downwards, and a cursor's y is its bottom edge.
-const float WIPE_TIME = 0.60;   // keep in step with _rice_wipe_time
-const float GLIDE_TIME = 0.45;  // keep in step with _rice_glide_time
+const float WIPE_TIME = 0.34;   // keep in step with _rice_wipe_time
+const float GLIDE_TIME = 0.26;  // keep in step with _rice_glide_time
 const float GIVE_UP = 1.5;      // never hide the screen longer than this
 const vec3 PINK = vec3(1.0, 0.435, 0.710);
 const vec3 VIOLET = vec3(0.690, 0.518, 0.941);
