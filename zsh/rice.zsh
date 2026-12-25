@@ -1,0 +1,84 @@
+# Loaded from ~/.zshrc. Parts: history, completion, tools, commands, prompt, plugins.
+[[ -o interactive ]] || return
+
+_rice_cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh
+[[ -d $_rice_cache ]] || mkdir -p $_rice_cache
+
+# ---- History ----
+HISTFILE=${HISTFILE:-$HOME/.zsh_history}
+HISTSIZE=50000
+SAVEHIST=50000
+setopt hist_ignore_all_dups hist_ignore_space hist_reduce_blanks inc_append_history
+
+# ---- Completion (full rebuild at most once a day) ----
+autoload -Uz compinit
+_rice_dump=($_rice_cache/zcompdump(N.mh-24))
+if (( $#_rice_dump )); then
+  compinit -C -d $_rice_cache/zcompdump
+else
+  compinit -i -d $_rice_cache/zcompdump && touch $_rice_cache/zcompdump
+fi
+unset _rice_dump
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+zstyle ':completion:*' list-colors 'di=34' 'ln=36' 'ex=32' 'ma=30;45'
+
+# ---- Tools ----
+# Save each tool's init script, so starting a shell doesn't run the tool.
+_rice_init() {
+  local bin=$commands[$1] file=$_rice_cache/$1.zsh
+  [[ -n $bin ]] || return
+  [[ -s $file && $file -nt ${bin:A} ]] || "$@" > $file
+  source $file
+}
+export FZF_DEFAULT_COMMAND='rg --files --hidden --glob "!.git"'
+export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
+export FZF_CTRL_T_OPTS='--preview "bat --color=always --style=plain --line-range=:200 {}"'
+export FZF_DEFAULT_OPTS='--height=45% --layout=reverse --border=rounded --pointer=❯
+  --color=16,fg:7,fg+:15,bg+:0,hl:5,hl+:13,border:8,prompt:5,pointer:5,marker:6,spinner:6,info:8,header:4'
+[[ -o zle ]] && _rice_init fzf --zsh
+_rice_init zoxide init zsh
+export BAT_THEME=ansi   # follow the terminal palette
+
+# ---- Commands ----
+# Pretty versions only when printing to the screen. Scripts, pipes and coding
+# agents still get the real ls and cat.
+_rice_icons=never
+[[ $TERM_PROGRAM == (ghostty|tmux) ]] && _rice_icons=auto
+
+function ls {
+  # eza has no "sort by time" -t flag, so ls -lt and friends use the real ls.
+  if [[ -t 1 ]] && (( ! ${@[(I)-(|[^-]*)t*]} )); then
+    eza --icons=$_rice_icons --group-directories-first "$@"
+  else
+    command ls "$@"
+  fi
+}
+function cat {
+  if [[ -t 1 && $# -gt 0 && $1 != -* ]]; then
+    bat --paging=never --style=plain "$@"
+  else
+    command cat "$@"
+  fi
+}
+function ll { eza -l --git --icons=$_rice_icons --group-directories-first "$@" }
+function la { eza -la --git --icons=$_rice_icons --group-directories-first "$@" }
+function lt { eza --tree --level=2 --icons=$_rice_icons --git-ignore "$@" }
+
+# Without a line editor (editors and agents running commands), stop here.
+[[ -o zle ]] || return 0
+
+# ---- Prompt ----
+source ${${(%):-%x}:A:h}/prompt.zsh
+
+# ---- Plugins (syntax colors must load last) ----
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=200
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
+for _rice_plugin in \
+  /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  /opt/homebrew/opt/zsh-fast-syntax-highlighting/share/zsh-fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh
+do
+  [[ -r $_rice_plugin ]] && source $_rice_plugin
+done
+unset _rice_plugin

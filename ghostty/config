@@ -25,6 +25,6 @@ custom-shader = shaders/smear.glsl
 custom-shader = shaders/bloom.glsl
 
 # ---- Drop-down terminal, works from any app ----
-keybind = global:ctrl+backquote=toggle_quick_terminal
+keybind = global:cmd+shift+space=toggle_quick_terminal
 quick-terminal-position = top
 quick-terminal-animation-duration = 0.1
