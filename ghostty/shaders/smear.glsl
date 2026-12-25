@@ -15,11 +15,19 @@ float sweep(vec2 p, vec2 tail, vec2 head, vec2 halfSize) {
     return tIn <= tOut ? tOut : -1.0;
 }
 
+bool isClearCode(vec4 color) {
+    vec2 c = floor(color.rg * 255.0 + 0.5);
+    return c.r == 255.0 && (c.g == 64.0 || c.g == 72.0);
+}
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     fragColor = texture(iChannel0, fragCoord / iResolution.xy);
 
     float progress = clamp((iTime - iTimeCursorChange) / DURATION, 0.0, 1.0);
     if (progress >= 1.0) return;
+
+    // While clear.glsl is animating, and right after it, there is nothing to trail.
+    if (isClearCode(iCurrentCursorColor) || isClearCode(iPreviousCursorColor)) return;
 
     vec2 size = iCurrentCursor.zw;
     vec2 toCenter = vec2(0.5, -0.5);

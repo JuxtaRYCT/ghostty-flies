@@ -1,6 +1,11 @@
 # Animations for cmd+K and clear. Turn off with RICE_ANIMATE=0 in ~/.zshrc.
+#
+# In Ghostty the graphics card draws them (ghostty/shaders/clear.glsl): we set
+# the cursor color to a code, wait, then really clear. In tmux splits and other
+# terminals the shader can't be used, so a simpler text version runs instead.
 zmodload zsh/zselect
 : ${RICE_ANIMATE:=1}
+typeset -gi _rice_wipe_time=62 _rice_glide_time=47   # hundredths of a second
 typeset -ga _glow
 
 # Build a pink-to-blue line in four strengths, bright to faint.
@@ -27,14 +32,37 @@ _glow_build() {
   done
 }
 
-# cmd+K: the prompt glides to the top with a glowing tail, then history clears.
+# Can the shader draw this? Only when this pane fills a Ghostty window.
+_rice_gpu() {
+  [[ -n $TMUX ]] || { [[ $TERM_PROGRAM == ghostty ]]; return; }
+  local info=$(tmux display-message -p -t "$TMUX_PANE" '#{client_termname} #{||:#{==:#{window_panes},1},#{window_zoomed_flag}}' 2>/dev/null)
+  [[ $info == 'xterm-ghostty 1' ]]
+}
+_rice_signal() { printf '\e]12;#ff%02x%02x\a' $1 $2 > $TTY } # animation, cursor row
+
+# cmd+K: the prompt glides to the top, wiping what's above it, then history clears.
 _rice_glide() {
   emulate -L zsh
   (( $+functions[_hover_stop] )) && _hover_stop
   if (( ! RICE_ANIMATE )) || ! _scr_layout; then
     print -rn -- $'\e[3J' > $TTY; zle clear-screen; return
   fi
-  local -i dist=$(( _scr_arrow - _scr_above - 1 )) frames i pos=0 to step k r fade below=$_scr_below
+  local -i dist=$(( _scr_arrow - _scr_above - 1 ))
+  if (( dist > 0 && _scr_above == 2 && _scr_row == _scr_arrow && _scr_row < 255 )) && _rice_gpu; then
+    {
+      _rice_signal 72 $_scr_row
+      zselect -t $_rice_glide_time
+    } always {
+      print -rn -- $'\e[?2026h\e['"${dist}S"$'\e['"${dist}A"$'\e[3J\e]112\a\e[?2026l' > $TTY
+    }
+  else
+    _rice_glide_text $dist
+  fi
+}
+
+_rice_glide_text() { # rows to move
+  emulate -L zsh
+  local -i dist=$1 frames i pos=0 to step k r fade below=$_scr_below
   local -F left; local out
   (( dist < 0 )) && dist=0
   frames=$(( 9 + (dist < 32 ? dist / 4 : 8) ))
@@ -66,28 +94,68 @@ for _rice_map in emacs viins vicmd; do
 done
 unset _rice_map
 
-# clear: a wave of light rises from the bottom and wipes the screen.
-_rice_wave() {
+# clear: the cursor grows into a line and wipes the screen from left to right.
+_rice_row() { # sets REPLY to the cursor's row; the terminal must be in raw mode
+  emulate -L zsh; setopt extended_glob
+  local k buf=; local -a match mbegin mend
+  REPLY=0
+  print -rn -- $'\e[6n' > $TTY
+  while read -s -t 0.3 -k 1 k; do
+    buf+=$k
+    if [[ $k == R && $buf == (#b)(*)$'\e['([0-9]##)';'[0-9]##R ]]; then
+      [[ -n $match[1] ]] && print -rz -- "$match[1]"   # give back keys typed early
+      REPLY=$match[2]
+      return 0
+    fi
+  done
+  return 1
+}
+
+_rice_wipe_text() {
   emulate -L zsh
-  local -i frames=16 i k y r; local -F p; local out
-  _glow_build
-  print -rn -- $'\e[?25l'
+  local -i frames=30 tail=14 i k x last=1 r from
+  local -F p; local out bar; local -a fade
+  for (( k = 1; k <= tail; k++ )); do   # background colors, faint to pink
+    fade+=($'\e['"48;2;$(( 11 + 130 * k * k / (tail * tail) ));$(( 16 + 55 * k * k / (tail * tail) ));$(( 32 + 85 * k * k / (tail * tail) ))m ")
+  done
+  print -rn -- $'\e[?25l\e[?7l' > $TTY
   for (( i = 1; i <= frames; i++ )); do
     p=$(( 1.0 * i / frames )); p=$(( p * p * (3 - 2 * p) ))
-    y=$(( LINES + 1 - (LINES + 4) * p ))
+    x=$(( 1 + (COLUMNS + tail) * p )); from=$(( x - tail ))
+    bar=$'\e[0m'
+    if (( from > last )); then bar+="${(l:$(( from - last )):: :)}"; else from=$last; fi
+    bar+="${(j::)fade[tail - (x - from) + 1,tail]}"$'\e[0;1;35m┃\e[0m'
     out=$'\e[?2026h'
-    for k in {1..4}; do
-      r=$(( y + k - 1 ))
-      (( r >= 1 && r <= LINES )) && out+=$'\e['"$r;1H${_glow[k]}"$'\e[K'
-    done
-    r=$(( y + 4 )); (( r < 1 )) && r=1
-    (( r <= LINES )) && out+=$'\e['"$r;1H"$'\e[J'
-    print -rn -- "$out"$'\e[?2026l'
+    for (( r = 1; r <= LINES; r++ )); do out+=$'\e['"$r;${last}H$bar"; done
+    print -rn -- "$out"$'\e[?2026l' > $TTY
+    last=$(( x - tail > 1 ? x - tail : 1 ))
     zselect -t 1
   done
-  print -rn -- $'\e[?25h'
+  print -rn -- $'\e[?7h\e[?25h' > $TTY
+}
+
+_rice_wipe() {
+  emulate -L zsh
+  local saved REPLY=0
+  saved=$(stty -g < $TTY 2>/dev/null) || { command clear; return; }
+  {
+    if _rice_gpu; then
+      stty -echo -icanon min 1 time 0 < $TTY; _rice_row
+    fi
+    # Back to normal input right away, only without echo. Keys typed during the
+    # animation then wait quietly for the next prompt.
+    stty $saved -echo < $TTY
+    if (( REPLY > 0 && REPLY < 255 )); then
+      _rice_signal 64 $REPLY
+      zselect -t $_rice_wipe_time
+    else
+      _rice_wipe_text
+    fi
+  } always {
+    print -rn -- $'\e[?2026h'"$(command clear)"$'\e]112\a\e[?2026l' > $TTY
+    stty $saved < $TTY
+  }
 }
 function clear {
-  [[ -t 1 && $# -eq 0 && $RICE_ANIMATE -ne 0 ]] && _rice_wave
-  command clear "$@"
+  if [[ -t 0 && -t 1 && $# -eq 0 && $RICE_ANIMATE -ne 0 ]]; then _rice_wipe; else command clear "$@"; fi
 }

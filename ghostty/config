@@ -20,8 +20,9 @@ macos-icon-screen-color = #0b1020,#2a4a8f
 # ---- Cursor: thin line ----
 cursor-style = bar
 
-# ---- Effects (order matters: smear first, so the trail glows too) ----
-# For the lightest possible terminal, comment out both lines.
+# ---- Effects (order matters: bloom last, so everything glows) ----
+# For the lightest possible terminal, comment out all three lines.
+custom-shader = shaders/clear.glsl
 custom-shader = shaders/smear.glsl
 custom-shader = shaders/bloom.glsl
 
