@@ -1,0 +1,30 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  // Other pictures in art/: moonrise, cat, ghost, planet
+  "logo": {
+    "type": "file-raw",
+    "source": "~/.config/fastfetch/art/moonrise.txt",
+    "width": 34,
+    "height": 17,
+    "padding": { "top": 1, "left": 1, "right": 3 }
+  },
+  "display": { "separator": "  ", "color": { "keys": "magenta" }, "key": { "width": 11 } },
+  "modules": [
+    "break",
+    { "type": "custom", "format": "{#1;35}machine {#0;90}────────────────────" },
+    { "type": "host", "key": "󰌢 mac", "format": "{name:11}" },
+    { "type": "cpu", "key": " chip", "format": "{name}" },
+    { "type": "memory", "key": "󰍛 memory", "format": "{used} / {total}" },
+    { "type": "disk", "key": "󰋊 disk", "folders": "/", "format": "{size-used} / {size-total}" },
+    { "type": "battery", "key": "󰁹 battery", "format": "{capacity}" },
+    "break",
+    { "type": "custom", "format": "{#1;34}system {#0;90}─────────────────────" },
+    { "type": "os", "key": " macos", "keyColor": "blue", "format": "{version}" },
+    { "type": "command", "key": " shell", "keyColor": "blue", "text": "/bin/zsh -fc 'echo zsh $ZSH_VERSION'" },
+    { "type": "terminal", "key": "󰊠 term", "keyColor": "blue", "format": "{pretty-name}" },
+    { "type": "packages", "key": "󰏖 brew", "keyColor": "blue", "format": "{brew} + {brew-cask} apps" },
+    { "type": "uptime", "key": "󰅐 up", "keyColor": "blue" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
+}

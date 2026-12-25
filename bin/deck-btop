@@ -1,0 +1,13 @@
+#!/bin/bash
+# Runs btop only while someone is looking at the dashboard.
+watched() { [ "$(tmux display-message -p -t "$TMUX_PANE" '#{session_attached}')" != 0 ]; }
+while :; do
+  until watched; do sleep 1; done
+  (while sleep 5; do watched || { pkill -P $$ -x btop; exit; }; done) & guard=$!
+  btop
+  pkill -P "$guard" 2>/dev/null; kill "$guard" 2>/dev/null; wait "$guard" 2>/dev/null
+  if watched; then
+    clear; printf '\n  \033[35mbtop closed.\033[0m Press enter to reopen it.'
+    read -r _ || exit
+  fi
+done

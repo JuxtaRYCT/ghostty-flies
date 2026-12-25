@@ -1,0 +1,20 @@
+#!/bin/bash
+# Dashboard: system info and a shell on the left, btop on the right.
+bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+if [ -n "$TMUX" ]; then
+  cols=$(tmux display-message -p '#{client_width}') rows=$(tmux display-message -p '#{client_height}')
+else
+  cols=$(tput cols) rows=$(tput lines)
+fi
+
+if ! tmux has-session -t '=dash' 2>/dev/null; then
+  info=$(tmux new-session -dP -F '#{pane_id}' -s dash -n dash -x "$cols" -y "$rows" -c "$HOME" "$bin/deck-info")
+  if [ "$cols" -ge 150 ] && [ "$rows" -ge 34 ]; then
+    tmux split-window -h -l 56% -t "$info" "$bin/deck-btop"
+  else
+    tmux new-window -d -t '=dash:' -n btop "$bin/deck-btop" # window too small to share
+  fi
+  shell=$(tmux split-window -v -l 35% -t "$info" -P -F '#{pane_id}' -c "$HOME")
+  tmux select-pane -t "$shell"
+fi
+if [ -n "$TMUX" ]; then tmux switch-client -t '=dash'; else exec tmux attach -t '=dash'; fi

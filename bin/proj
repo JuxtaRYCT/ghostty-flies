@@ -1,0 +1,22 @@
+#!/bin/zsh -f
+# Pick a project and open it in its own tmux session.
+export PATH=/opt/homebrew/bin:$PATH
+roots=(~/Desktop ~/Desktop/Projects)
+
+open_now=("${(@f)$(tmux list-sessions -F '#{session_path}' 2>/dev/null)}")
+repos=("${(@f)$(find $roots[1] -maxdepth 4 \( -name node_modules -o -name .venv -o -name Library \) -prune -o -name .git -print 2>/dev/null)}")
+dirs=(${open_now:#$HOME} ${repos:h} $roots[2]/*(N/) ~/dotfiles)
+dirs=(${(u)dirs:#(|.)})
+
+pick=$(print -rl -- ${dirs/#$HOME/\~} | fzf --height=100% --border=none --prompt='project ❯ ' \
+  --preview='d={}; eza -1 --icons=always --color=always --group-directories-first "${d/#\~/$HOME}"' \
+  --preview-window='right,45%,border-left') || exit 0
+dir=${pick/#\~/$HOME}
+
+name=${${dir:t}//[^A-Za-z0-9_-]/_}
+used=$(tmux display-message -p -t "=$name:" '#{session_path}' 2>/dev/null)
+# Another folder already uses this name, so add the parent folder to it.
+[[ -n $used && $used != $dir ]] && name=${${dir:h:t}//[^A-Za-z0-9_-]/_}-$name
+
+tmux has-session -t "=$name" 2>/dev/null || tmux new-session -d -s $name -c $dir
+if [[ -n $TMUX ]]; then tmux switch-client -t "=$name"; else exec tmux attach -t "=$name"; fi

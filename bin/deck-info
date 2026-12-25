@@ -1,0 +1,13 @@
+#!/bin/bash
+# Shows fastfetch and redraws it when the split changes size.
+draw() { clear; fastfetch; }
+trap 'kill "$nap" 2>/dev/null' EXIT
+trap 'exit' HUP TERM INT
+trap 'draw' WINCH
+printf '\033[?25l' # hide the cursor
+draw
+while :; do
+  sleep 86400 & nap=$!
+  wait "$nap"
+  kill "$nap" 2>/dev/null
+done

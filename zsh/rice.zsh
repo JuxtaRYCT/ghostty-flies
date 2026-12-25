@@ -65,6 +65,11 @@ function ll { eza -l --git --icons=$_rice_icons --group-directories-first "$@" }
 function la { eza -la --git --icons=$_rice_icons --group-directories-first "$@" }
 function lt { eza --tree --level=2 --icons=$_rice_icons --git-ignore "$@" }
 
+# ---- Dashboard and projects ----
+path+=(~/dotfiles/bin)
+# "dash" alone opens the dashboard. With arguments it is still the system shell.
+function dash { if (( $# )); then command dash "$@"; else deck; fi }
+
 # Without a keyboard attached (editors and agents running commands), stop here.
 [[ -t 0 ]] || return 0
 
