@@ -1,4 +1,5 @@
 # Animations for cmd+K and clear. Turn off with RICE_ANIMATE=0 in ~/.zshrc.
+# They also rest while easy mode is on (bin/easy).
 #
 # In Ghostty the graphics card draws them (ghostty/shaders/clear.glsl): we set
 # the cursor color to a code, wait, then really clear. In tmux splits and other
@@ -7,6 +8,7 @@ zmodload zsh/zselect
 : ${RICE_ANIMATE:=1}
 typeset -gi _rice_wipe_time=35 _rice_glide_time=27   # hundredths of a second
 typeset -ga _glow
+_rice_still() { (( ! RICE_ANIMATE )) || [[ -e ~/.local/state/rice/easy.conf ]] }
 
 # Build a pink-to-blue line in four strengths, bright to faint.
 _glow_build() {
@@ -44,7 +46,7 @@ _rice_signal() { printf '\e]12;#ff%02x%02x\a' $1 $2 > $TTY } # animation, cursor
 _rice_glide() {
   emulate -L zsh
   (( $+functions[_hover_stop] )) && _hover_stop
-  if (( ! RICE_ANIMATE )) || ! _scr_layout; then
+  if _rice_still || ! _scr_layout; then
     print -rn -- $'\e[3J' > $TTY; zle clear-screen; return
   fi
   local -i dist=$(( _scr_arrow - _scr_above - 1 ))
@@ -157,5 +159,5 @@ _rice_wipe() {
   }
 }
 function clear {
-  if [[ -t 0 && -t 1 && $# -eq 0 && $RICE_ANIMATE -ne 0 ]]; then _rice_wipe; else command clear "$@"; fi
+  if [[ -t 0 && -t 1 && $# -eq 0 ]] && ! _rice_still; then _rice_wipe; else command clear "$@"; fi
 }

@@ -1,0 +1,35 @@
+#!/bin/bash
+# Easy mode: the same terminal with everything that moves switched off, to save battery.
+#   easy             switch it on or off
+#   easy on | off | status
+# The file is the switch. Ghostty reads it as settings; the shell, tmux, the
+# dashboard and cricket only look whether it is there.
+file=~/.local/state/rice/easy.conf
+[ -e "$file" ] && now=on || now=off
+case ${1:-toggle} in
+  on | off) want=$1 ;;
+  toggle) [ $now = on ] && want=off || want=on ;;
+  status) echo "easy mode is $now"; exit ;;
+  *) echo "usage: easy [on | off | status]"; exit 1 ;;
+esac
+
+if [ $want = on ]; then
+  every=30
+  mkdir -p "${file%/*}"
+  # Without effects Ghostty draws only when something changes, not 120 times a second.
+  cat >"$file" <<'END'
+# Written by bin/easy. Easy mode is on while this file exists.
+custom-shader =
+background-image =
+background-blur = macos-glass-regular
+cursor-style-blink = false
+END
+else
+  every=10
+  rm -f "$file"
+fi
+if [ $want != $now ]; then
+  "${BASH_SOURCE[0]%/*}/ghostty-reload"
+  PATH=/opt/homebrew/bin:$PATH tmux set-option -g status-interval $every 2>/dev/null
+fi
+echo "easy mode is $want"

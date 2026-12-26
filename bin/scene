@@ -19,6 +19,7 @@ self=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scene
 ghostty=${self%/bin/scene}/ghostty
 films=${XDG_DATA_HOME:-$HOME/.local/share}/rice/films
 state=${XDG_STATE_HOME:-$HOME/.local/state}/rice/scene
+easy=$HOME/.local/state/rice/easy.conf # there while easy mode is on (bin/easy)
 
 # One list of everything: films first, then drawn scenes, then pictures.
 names=() about=() number=() # the number tells the shaders which scene it is
@@ -80,13 +81,7 @@ show() { # Ghostty reads this file as part of its settings (see ghostty/config)
       printf 'palette = 16=#00%02x%02x\n' $((opacity / 5)) "$n"
     fi
   } >"$state.conf.$$" && mv "$state.conf.$$" "$state.conf"
-  # This signal makes the Ghostty app (1.3 or newer) read its settings again.
-  # Anything else named ghostty, like "ghostty +list-themes", must not get it.
-  local pid command
-  while read -r pid command; do
-    case $command in *.app/Contents/MacOS/ghostty | *.app/Contents/MacOS/ghostty\ --*) kill -USR2 "$pid" ;; esac
-  done < <(ps -xo pid=,command=)
-  return 0
+  "${self%/*}/ghostty-reload"
 }
 save() {
   [ "$scene" = off ] || last=$scene
@@ -99,7 +94,13 @@ step() { # move through the list by this many
 header() { echo "enter keep · esc undo · ← → opacity $opacity%"; }
 
 pick() {
-  local i choice
+  local i choice key
+  if [ -e "$easy" ]; then
+    printf '\n  Easy mode is on, so scenery is off.\n\n  enter  leave easy mode and pick a scene\n  esc    stay in it\n'
+    read -rsn1 key || return 0
+    [ -z "$key" ] || return 0
+    "${self%/*}/easy" off >/dev/null
+  fi
   choice=$({ for i in "${!names[@]}"; do printf '%-10s \033[90m%s\033[0m\n' "${names[i]}" "${about[i]}"; done
     printf '%-10s \033[90m%s\033[0m\n' off "plain background"; } |
     fzf --ansi --exact --height=100% --border=none --no-info --prompt='❯ ' --header="$(header)" \
@@ -122,10 +123,14 @@ case ${1:-pick} in
   next) step 1; save; show ;;
   prev) step -1; save; show ;;
   random) step $((RANDOM % (${#names[@]} - 1) + 1)); save; show ;;
-  has) position "$2" >/dev/null ;;     # for bin/film
+  has) position "$2" >/dev/null; exit ;; # for bin/film
   off) save; scene=off; save; show ;;
   on) scene=$last; save; show ;;
   *)
     if position "$1" >/dev/null; then scene=$1; save; show
     else echo "scene: ${names[*]}"; echo "also: next, prev, random, off, on, opacity 5-100, +, -"; exit 1; fi ;;
+esac
+case ${1:-pick} in
+  pick | preview | fade | has) ;;
+  *) [ ! -e "$easy" ] || echo "Easy mode is on, so you will see this after: easy off" ;;
 esac

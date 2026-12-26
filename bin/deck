@@ -17,8 +17,9 @@ if ! tmux has-session -t '=dash' 2>/dev/null; then
   fi
   shell=$(tmux split-window -v -l 35% -t "$info" -P -F '#{pane_id}' -c "$HOME")
   tmux select-pane -t "$shell"
-  tmux set-hook -t '=dash:' session-window-changed 'wait-for -S dash-shown'
 fi
+# Wakes btop and cricket when you come back to their window.
+tmux set-hook -t '=dash:' session-window-changed 'wait-for -S dash-shown'
 
 # Cricket goes below btop, or in its own window where btop would get too small.
 if ! tmux list-panes -s -t '=dash' -F '#{pane_start_command}' | grep -q 'cricket panel'; then

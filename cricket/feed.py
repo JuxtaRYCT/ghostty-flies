@@ -84,6 +84,11 @@ def tidy(days=4):
 
 
 # ---- Small tools ----
+def easy():
+    """Easy mode (bin/easy): load less often, no animations."""
+    return os.path.exists(os.path.expanduser("~/.local/state/rice/easy.conf"))
+
+
 def plain(text):
     """Text without HTML and without control characters, which could steer the terminal."""
     text = html.unescape(re.sub(r"<[^>]*>", "", re.sub(r"<br\s*/?>|</p>", "\n", str(text or ""))))

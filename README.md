@@ -12,7 +12,7 @@ plugin manager, so the shell starts in about 30 ms.
 **Contents:** [Keys](#keys) · [Scenery](#scenery) · [Look](#look) · [Ribbon](#ribbon) ·
 [Hover and click](#hover-and-click) · [Tab lists](#tab-lists) · [Clearing](#clearing) ·
 [Prompt and commands](#prompt-and-commands) · [Projects and dashboard](#projects-and-dashboard) ·
-[Cricket](#cricket) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
+[Cricket](#cricket) · [Easy mode](#easy-mode) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
 [Files](#files) · [Credits](#credits)
 
 ## Keys
@@ -169,6 +169,7 @@ never waits for it.
 | `z name` | Jump to a folder you have visited |
 | `dash` | Dashboard |
 | `cricket` | [Cricket scores](#cricket) |
+| `easy` | [Easy mode](#easy-mode), to save battery |
 
 Gray suggestions from your history appear as you type, and commands are colored as you write them.
 Scripts, pipes and coding agents still get the real `ls` and `cat`.
@@ -212,6 +213,27 @@ women come first, then other internationals, big leagues, and the rest.
 A live match loads every 15 seconds, the ribbon looks every 20, and both slow down for rain,
 breaks and quiet days. The ribbon hides a Test after stumps. The scores come from ESPN's public
 feed. It needs no account or key, but it is not an official service, so it could change one day.
+
+## Easy mode
+
+The same terminal with everything that moves switched off, for long days on battery.
+
+```sh
+easy              # switch it on or off
+easy status       # also: easy on, easy off
+```
+
+| | Normal | Easy |
+|---|---|---|
+| Scenery, glow and cursor trail | Drawn up to 120 times a second while you use the terminal | Off, so Ghostty draws only when something changes |
+| `clear` and `cmd+K` | Animated | Instant |
+| Ribbon | Every 10 seconds | Every 30 seconds |
+| btop in the dashboard | Every 2 seconds | Every 10 seconds |
+| Cricket, during a live match | Every 15 seconds, with moments | Every minute, without them |
+
+Colors, glass, ribbon, lists and keys stay the same, and your scene and its opacity come back
+when you switch it off. It lasts until then, also after a restart. The command only writes one
+small file and tells Ghostty and tmux, so nothing runs in the background for it.
 
 ## App hotkeys
 
@@ -266,6 +288,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 
 | To change | Do this |
 |---|---|
+| Everything that moves | `easy` |
 | Scenery | `scene off` |
 | Clear animations | Put `RICE_ANIMATE=0` in `~/.zshrc` |
 | Prompt, commands and lists | Delete the `source` line in `~/.zshrc` |
@@ -280,7 +303,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | Folders searched for projects | `roots` in `bin/proj` |
 
 **What the effects cost:** on an M5 Pro at 3024 × 1964, all effects take 1.3 ms per frame, and
-2.0 to 2.4 ms with a scene. A 120 Hz display allows 8.3 ms. A film also needs about 100 MB of memory.
+2.0 to 2.4 ms with a scene. A 120 Hz display allows 8.3 ms. A film also needs about 100 MB of memory. [Easy mode](#easy-mode) avoids all of it.
 
 ## Files
 
@@ -289,7 +312,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | `ghostty/` | Settings, theme, shaders (glow, trail, clearing, scenery) and scene pictures |
 | `tmux/` | Ribbon, splits and keys |
 | `zsh/` | Prompt, commands, hovering, Tab lists and clear animations |
-| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `cricket` and helpers |
+| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `cricket`, `easy` and helpers |
 | `cricket/` | The cricket scores: loading, layout and the screen (Python, nothing to install) |
 | `src/` | C programs that fill the ribbon and pack films |
 | `karabiner/`, `btop/`, `fastfetch/` | Hotkeys, system monitor and dashboard info |

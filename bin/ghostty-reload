@@ -1,0 +1,7 @@
+#!/bin/bash
+# Makes the Ghostty app (1.3 or newer) read its settings again, by a signal.
+# Anything else named ghostty, like "ghostty +list-themes", must not get it.
+while read -r pid command; do
+  case $command in *.app/Contents/MacOS/ghostty | *.app/Contents/MacOS/ghostty\ --*) kill -USR2 "$pid" ;; esac
+done < <(ps -xo pid=,command=)
+exit 0

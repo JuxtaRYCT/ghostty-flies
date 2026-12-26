@@ -39,7 +39,7 @@ def star(match_id):
 def pause(match):
     """Seconds until a match is worth loading again."""
     if match["state"] == "in":
-        return 600 if views.stumps(match) else 60 if views.on_break(match) else 15
+        return 600 if views.stumps(match) else 60 if views.on_break(match) or feed.easy() else 15
     if match["state"] == "pre":
         return 60 if match["start"] - time.time() < 1800 else 300
     return 900
@@ -47,7 +47,7 @@ def pause(match):
 
 def list_pause(matches):
     if any(m["state"] == "in" and not views.on_break(m) for m in matches):
-        return 30
+        return 60 if feed.easy() else 30
     soonest = min((m["start"] for m in matches if m["state"] == "pre"), default=0) - time.time()
     return 60 if soonest < 600 or any(m["state"] == "in" for m in matches) else 300
 
@@ -617,7 +617,7 @@ class Screen:
                 canvas = self.draw()
                 with self.loader.change:
                     moment, self.loader.moment = self.loader.moment, None
-                if moment and (self.panel or self.tab == 1):
+                if moment and (self.panel or self.tab == 1) and not feed.easy():
                     self.celebrate(canvas, moment)
                 # Wakes for a key, for news from the loader, and at the next minute.
                 ready = select.select([stdin, self.read_end], [], [], 60 - time.time() % 60)[0]

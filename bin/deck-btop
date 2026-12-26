@@ -1,17 +1,20 @@
 #!/bin/bash
 export PATH=/opt/homebrew/bin:$PATH
-# Runs btop only while someone is looking at the dashboard.
-watched() { [ "$(tmux display-message -p -t "$TMUX_PANE" '#{session_attached}')" != 0 ]; }
+# Runs btop only while someone is looking at the dashboard. In easy mode
+# (bin/easy) it measures every 10 seconds only.
+watched() { [ "$(tmux display-message -p -t "$TMUX_PANE" '#{&&:#{session_attached},#{window_active}}')" != 0 ]; }
+pace() { [ -e ~/.local/state/rice/easy.conf ] && echo '--update 10000'; }
 session=$(tmux display-message -p -t "$TMUX_PANE" '#{session_name}')
 for event in client-attached client-session-changed; do
   tmux set-hook -t "=$session:" "$event" 'wait-for -S dash-shown'
 done
 while :; do
   until watched; do tmux wait-for dash-shown || sleep 1; done
-  (while sleep 5; do watched || { pkill -P $$ -x btop; exit; }; done) & guard=$!
-  btop
+  speed=$(pace)
+  (while sleep 5; do watched && [ "$speed" = "$(pace)" ] || { pkill -P $$ -x btop; exit; }; done) & guard=$!
+  btop $speed
   pkill -P "$guard" 2>/dev/null; kill "$guard" 2>/dev/null; wait "$guard" 2>/dev/null
-  if watched; then
+  if watched && [ "$speed" = "$(pace)" ]; then
     clear; printf '\n  \033[35mbtop closed.\033[0m Press enter to reopen it.'
     read -r _ || exit
   fi

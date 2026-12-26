@@ -58,7 +58,7 @@ def ribbon():
             match = best_match(matches, starred())
             if match and match["state"] == "in" and not views.stumps(match):
                 text = f"#[fg=#222c4a]\ue0b6#[bg=#222c4a,fg=#ff6fb5]\U000f0d6d #[fg=#dde4f5]{ribbon_text(match)}#[bg=default,fg=#222c4a]\ue0b4 "
-                wait = 60 if views.on_break(match) else 20
+                wait = 60 if views.on_break(match) or feed.easy() else 20
             else:
                 starts = [m["start"] for m in matches if m["state"] == "pre" and (feed.followed(m) or m["id"] == starred())]
                 wait = min(max(min(starts, default=0) - time.time(), 60) if starts else 900, 900)
