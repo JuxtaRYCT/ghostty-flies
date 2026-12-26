@@ -1,14 +1,22 @@
 #!/bin/bash
 export PATH=/opt/homebrew/bin:$PATH
-# Shows fastfetch and redraws it when the split changes size.
-draw() { clear; fastfetch; }
-trap 'kill "$nap" 2>/dev/null' EXIT
+# Shows fastfetch with its moving logo and redraws it when the split changes size.
+logo=~/.cache/rice/logo
+id=$((0x593900 + $$ % 200)) # number of the picture; a redraw reuses it
+trap 'kill "$job" 2>/dev/null' EXIT
 trap 'exit' HUP TERM INT
-trap 'draw' WINCH
+trap 'again=1' WINCH # only noted here, so a redraw never starts inside another one
 printf '\033[?25l' # hide the cursor
-draw
 while :; do
-  sleep 86400 & nap=$!
-  wait "$nap"
-  kill "$nap" 2>/dev/null
+  again=
+  clear
+  fastfetch --logo "$logo hold $id"
+  [ "$again" ] && continue
+  "$logo" stay "$id" 44 15 & job=$!
+  while [ -z "$again" ]; do # wait ends early when the size changes
+    wait "$job"
+    [ -z "$again" ] && { sleep 86400 & job=$!; } # the logo ended by itself: just keep the text
+  done
+  # A signal can get lost in a program that is only just starting, so ask until it is gone.
+  while kill "$job" 2>/dev/null; do sleep 0.05; done
 done

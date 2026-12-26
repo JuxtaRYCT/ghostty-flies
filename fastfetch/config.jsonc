@@ -1,11 +1,12 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-  // Other pictures in art/: moonrise, cat, ghost, planet
+  // The moving logo (src/logo.c). For a still picture instead: "type": "file-raw",
+  // "source": "~/.config/fastfetch/art/ghost.txt" (or moonrise, cat, planet), "width": 34, "height": 17
   "logo": {
-    "type": "file-raw",
-    "source": "~/.config/fastfetch/art/ghost.txt",
-    "width": 34,
-    "height": 17,
+    "type": "command-raw",
+    "source": "~/.cache/rice/logo",
+    "width": 44,
+    "height": 15,
     "padding": { "top": 1, "left": 1, "right": 3 }
   },
   "display": { "separator": "  ", "color": { "keys": "magenta" }, "key": { "width": 11 } },

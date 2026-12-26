@@ -11,7 +11,7 @@ plugin manager, so the shell starts in about 30 ms.
 
 **Contents:** [Keys](#keys) · [Scenery](#scenery) · [Look](#look) · [Ribbon](#ribbon) ·
 [Hover and click](#hover-and-click) · [Tab lists](#tab-lists) · [Clearing](#clearing) ·
-[Prompt and commands](#prompt-and-commands) · [Projects and dashboard](#projects-and-dashboard) ·
+[Prompt and commands](#prompt-and-commands) · [Projects and dashboard](#projects-and-dashboard) · [Logo](#logo) ·
 [Cricket](#cricket) · [Easy mode](#easy-mode) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
 [Files](#files) · [Credits](#credits)
 
@@ -177,7 +177,19 @@ Scripts, pipes and coding agents still get the real `ls` and `cat`.
 ## Projects and dashboard
 
 - **Projects** (`ctrl+b`, then `f`): lists the git repositories on your Desktop and opens the one you pick in its own tmux session, which keeps running when you switch away.
-- **Dashboard** (`dash`): system info with pink and blue ASCII art, a shell, btop and the [cricket](#cricket) scores. btop and cricket stop while nobody is looking at them. In a small window they get windows of their own. There are four pictures to choose from: ghost, moonrise, cat and planet.
+- **Dashboard** (`dash`): system info with the moving [logo](#logo), a shell, btop and the [cricket](#cricket) scores. btop and cricket stop while nobody is looking at them. In a small window they get windows of their own.
+
+## Logo
+
+`fastfetch` shows the logo as a neon sign: two sparks trace its outline, a blade strikes along the
+diagonal cut, the halves spring apart, and white heat cools down to pink and blue.
+
+![The outline is traced in neon, a blade cuts through it with sparks, and color floods in from the cut](docs/logo.webp)
+
+It is real graphics in the terminal, at up to 120 frames a second for 2.6 seconds. The prompt is back
+after about 30 ms, so you can type while it plays. On the dashboard, a glint runs across it every
+12 seconds, but only while someone is looking. In easy mode it stands still, and terminals that
+can't show it get a ghost made of dots.
 
 ## Cricket
 
@@ -229,6 +241,7 @@ easy status       # also: easy on, easy off
 | `clear` and `cmd+K` | Animated | Instant |
 | Ribbon | Every 10 seconds | Every 30 seconds |
 | btop in the dashboard | Every 2 seconds | Every 10 seconds |
+| Logo | Animated | Still |
 | Cricket, during a live match | Every 15 seconds, with moments | Every minute, without them |
 
 Colors, glass, ribbon, lists and keys stay the same, and your scene and its opacity come back
@@ -299,7 +312,8 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | No cricket in the ribbon | Remove `$R_CRICKET` from `status-right` in `tmux/tmux.conf` |
 | Shape of the ribbon | The `CAP` and `JOIN` lines in `tmux/tmux.conf` |
 | Colors | `ghostty/themes/bluehour`; the ribbon has its own at the top of its section in `tmux/tmux.conf` |
-| Dashboard picture | `source` in `fastfetch/config.jsonc` |
+| Another picture instead of the logo | `logo` in `fastfetch/config.jsonc`; `fastfetch/art` has a ghost, a moonrise, a cat and a planet |
+| Speed and colors of the logo | The top of `src/logo.c`, then run `bin/build` |
 | Folders searched for projects | `roots` in `bin/proj` |
 
 **What the effects cost:** on an M5 Pro at 3024 × 1964, all effects take 1.3 ms per frame, and
@@ -314,7 +328,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | `zsh/` | Prompt, commands, hovering, Tab lists and clear animations |
 | `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `cricket`, `easy` and helpers |
 | `cricket/` | The cricket scores: loading, layout and the screen (Python, nothing to install) |
-| `src/` | C programs that fill the ribbon and pack films |
+| `src/` | C programs that fill the ribbon, animate the logo and pack films |
 | `karabiner/`, `btop/`, `fastfetch/` | Hotkeys, system monitor and dashboard info |
 
 ## Credits
