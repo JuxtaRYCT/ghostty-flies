@@ -8,8 +8,14 @@ else
   cols=$(tput cols) rows=$(tput lines)
 fi
 
-if ! tmux has-session -t '=dash' 2>/dev/null; then
-  info=$(tmux new-session -dP -F '#{pane_id}' -s dash -n dash -x "$cols" -y "$rows" -c "$HOME" "$bin/deck-info")
+# The session can have more windows, so look for the window with the dashboard in it.
+find_window() { tmux list-panes -s -t '=dash' -F '#{window_id} #{pane_start_command}' 2>/dev/null | awk '/deck-(info|btop)/ { print $1; exit }'; }
+if [ -z "$(find_window)" ]; then
+  if tmux has-session -t '=dash' 2>/dev/null; then
+    info=$(tmux new-window -dP -F '#{pane_id}' -t '=dash:' -n dash -c "$HOME" "$bin/deck-info")
+  else
+    info=$(tmux new-session -dP -F '#{pane_id}' -s dash -n dash -x "$cols" -y "$rows" -c "$HOME" "$bin/deck-info")
+  fi
   if [ "$cols" -ge 150 ] && [ "$rows" -ge 34 ]; then
     tmux split-window -h -l 56% -t "$info" "$bin/deck-btop"
   else
@@ -32,4 +38,5 @@ if ! tmux list-panes -s -t '=dash' -F '#{pane_start_command}' | grep -q 'cricket
     tmux new-window -d -t '=dash:' -n cricket "$bin/cricket panel"
   fi
 fi
+tmux select-window -t "$(find_window)" # it may have another window in front
 if [ -n "$TMUX" ]; then tmux switch-client -t '=dash'; else exec tmux attach -t '=dash'; fi
