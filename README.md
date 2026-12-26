@@ -12,7 +12,7 @@ plugin manager, so the shell starts in about 30 ms.
 **Contents:** [Keys](#keys) · [Scenery](#scenery) · [Look](#look) · [Ribbon](#ribbon) ·
 [Hover and click](#hover-and-click) · [Tab lists](#tab-lists) · [Clearing](#clearing) ·
 [Prompt and commands](#prompt-and-commands) · [Projects and dashboard](#projects-and-dashboard) ·
-[App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
+[Cricket](#cricket) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
 [Files](#files) · [Credits](#credits)
 
 ## Keys
@@ -21,6 +21,7 @@ plugin manager, so the shell starts in about 30 ms.
 |---|---|
 | `cmd+shift+space` | Drop-down terminal, from any app |
 | `cmd+shift+s` | Pick the scenery |
+| right option + `k` | Cricket scores in the drop-down terminal, from any app |
 | `cmd+K` | Glide the prompt to the top and clear everything above it, history included |
 | `ctrl+h` `j` `k` `l` | Move between splits |
 | `ctrl+r` | Search command history |
@@ -34,6 +35,7 @@ Press `ctrl+b` first for these. The ribbon turns yellow while it waits for the s
 | `c` | New window in the same folder |
 | `f` | Pick a project |
 | `e` | Pick the scenery |
+| `s` | Cricket scores over whatever you are doing |
 | `H` `J` `K` `L` | Resize the split |
 | `ctrl+l` | Clear the screen while splits are open |
 | `r` | Reload the tmux settings |
@@ -166,6 +168,7 @@ never waits for it.
 | `gs`, `gb` | Git status and branches |
 | `z name` | Jump to a folder you have visited |
 | `dash` | Dashboard |
+| `cricket` | [Cricket scores](#cricket) |
 
 Gray suggestions from your history appear as you type, and commands are colored as you write them.
 Scripts, pipes and coding agents still get the real `ls` and `cat`.
@@ -173,7 +176,42 @@ Scripts, pipes and coding agents still get the real `ls` and `cat`.
 ## Projects and dashboard
 
 - **Projects** (`ctrl+b`, then `f`): lists the git repositories on your Desktop and opens the one you pick in its own tmux session, which keeps running when you switch away.
-- **Dashboard** (`dash`): system info with pink and blue ASCII art, a shell, and btop. btop stops while nobody is looking at it. There are four pictures to choose from: ghost, moonrise, cat and planet.
+- **Dashboard** (`dash`): system info with pink and blue ASCII art, a shell, btop and the [cricket](#cricket) scores. btop and cricket stop while nobody is looking at them. In a small window they get windows of their own. There are four pictures to choose from: ghost, moonrise, cat and planet.
+
+## Cricket
+
+Live scores for every match ESPN covers, from anywhere.
+
+![A Test match with the score in big digits, both batters and bowlers and the last overs ball by ball, and the banner that sweeps over the score when a wicket falls](docs/cricket.png)
+
+| Where | How |
+|---|---|
+| Any folder | `cricket`, or `cricket india` to open the first match with that team or series |
+| Over any terminal window | `ctrl+b`, then `s`; the same keys or `esc` close it |
+| Any Mac app | Right option + `k` drops it down from the top, and hides it again |
+| Ribbon | The score of the match you follow, only while it is live. Click it to open everything |
+| Dashboard | A panel below btop |
+| Scripts | `cricket now` prints plain text, and so does `cricket \| cat` |
+
+It opens on the live match that matters most, or on the list when none is on. India's men and
+women come first, then other internationals, big leagues, and the rest.
+
+- **Match:** the score in big digits, batters, bowlers, partnership, run rate, what is still needed, the last overs as colored dots, and commentary. Scroll down for every earlier ball.
+- **Scorecard, Table, News:** all innings with the fall of wickets, the points table with both teams marked, and headlines.
+- **Moments:** wickets, sixes, fours, fifties, hundreds and results sweep across the score in pink and blue. Any key skips one.
+
+| Key | What it does |
+|---|---|
+| `←` `→` or `1` to `5` | Switch tabs |
+| `↑` `↓`, space, or the mouse | Move and scroll; `enter` or a click opens a match |
+| `f` | Follow this match: it leads the ribbon and the dashboard. Press again to stop |
+| `o` | Open the match in the browser |
+| `r` | Load again now |
+| `esc` | Close |
+
+A live match loads every 15 seconds, the ribbon looks every 20, and both slow down for rain,
+breaks and quiet days. The ribbon hides a Test after stumps. The scores come from ESPN's public
+feed. It needs no account or key, but it is not an official service, so it could change one day.
 
 ## App hotkeys
 
@@ -187,6 +225,7 @@ and the window keys also need [Rectangle](https://rectangleapp.com) with its def
 | `D` | Dia | `O` | Obsidian |
 | `A` | Arc | `M` | Telegram |
 | `W` | WhatsApp | `F` | Figma |
+| `K` | [Cricket scores](#cricket) | | |
 
 | Key | Window |
 |---|---|
@@ -199,7 +238,7 @@ and the window keys also need [Rectangle](https://rectangleapp.com) with its def
 
 This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 
-1. Install the tools. The two small C programs also need Apple's command line tools (`xcode-select --install`).
+1. Install the tools. The two small C programs and the cricket scores also need Apple's command line tools (`xcode-select --install`).
 
    ```sh
    brew install tmux fzf eza bat zoxide ripgrep btop fastfetch ffmpeg zsh-autosuggestions zsh-fast-syntax-highlighting
@@ -233,6 +272,8 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | Ribbon and tmux in every window | Delete the `command` line in `ghostty/config` |
 | Glow strength | `STRENGTH` in `ghostty/shaders/bloom.glsl` |
 | Cursor trail | `TRAIL` in `ghostty/shaders/light.glsl` |
+| Which cricket matches come first | `FAVORITE` and `BIG_LEAGUES` at the top of `cricket/feed.py` |
+| No cricket in the ribbon | Remove `$R_CRICKET` from `status-right` in `tmux/tmux.conf` |
 | Shape of the ribbon | The `CAP` and `JOIN` lines in `tmux/tmux.conf` |
 | Colors | `ghostty/themes/bluehour`; the ribbon has its own at the top of its section in `tmux/tmux.conf` |
 | Dashboard picture | `source` in `fastfetch/config.jsonc` |
@@ -248,7 +289,8 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | `ghostty/` | Settings, theme, shaders (glow, trail, clearing, scenery) and scene pictures |
 | `tmux/` | Ribbon, splits and keys |
 | `zsh/` | Prompt, commands, hovering, Tab lists and clear animations |
-| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard) and helpers |
+| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `cricket` and helpers |
+| `cricket/` | The cricket scores: loading, layout and the screen (Python, nothing to install) |
 | `src/` | C programs that fill the ribbon and pack films |
 | `karabiner/`, `btop/`, `fastfetch/` | Hotkeys, system monitor and dashboard info |
 

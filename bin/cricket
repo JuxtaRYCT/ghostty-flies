@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Cricket scores in the terminal.
+
+  cricket               the score screen: live match, scorecard, points table, news
+  cricket india         opens the first match with that team or series
+  cricket now           prints the scores as plain text (also when piped)
+
+Used by the rice itself:
+  cricket panel         small view for the dashboard
+  cricket ribbon        updates the live score for the ribbon
+  cricket drop CLIENT   the score screen in the drop-down terminal
+"""
+import os
+import sys
+
+sys.pycache_prefix = os.path.expanduser("~/.cache/rice/python")  # keeps compiled files out of the repo
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+
+
+def main(args):
+    if args[:1] in (["-h"], ["--help"], ["help"]):
+        print(__doc__.strip())
+    elif args == ["ribbon"]:
+        from cricket import small
+        small.ribbon()
+    elif args == ["now"] or not (sys.stdout.isatty() and sys.stdin.isatty()):
+        from cricket import small
+        return small.now([word.lower() for word in args if word != "now"])
+    elif args == ["panel"]:
+        from cricket import screen, small
+        screen.Screen(panel=True, watched=small.wait_until_watched).run()
+    elif args[:1] == ["drop"] and len(args) == 2:
+        from cricket import screen, small
+        screen.Screen(watched=small.close_when_hidden(args[1])).run()
+    else:
+        from cricket import screen
+        screen.feed.tidy()
+        screen.Screen(words=[word.lower() for word in args]).run()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (KeyboardInterrupt, BrokenPipeError):
+        os._exit(0)

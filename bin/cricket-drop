@@ -1,0 +1,39 @@
+#!/bin/bash
+# Right option + K: the cricket scores in the drop-down terminal, from any app.
+# Karabiner runs this and presses cmd+shift+space, which shows or hides the
+# drop-down. That can take a moment, so the scores open in it right away and are
+# closed again if it turns out to be hidden.
+export PATH=/opt/homebrew/bin:$PATH
+bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+client() { # name and flags of the terminal the scores go to
+  if [ -n "$started" ]; then
+    tmux list-clients -F '#{client_name} #{client_flags}' 2>/dev/null | head -1
+  else
+    local session; session=$(tmux show-options -gqv @drop 2>/dev/null)
+    [ -n "$session" ] && tmux list-clients -t "=$session" -F '#{client_name} #{client_flags}' 2>/dev/null | head -1
+  fi
+}
+scores() { tmux display-popup -c "$1" -E -w 100% -h 100% -b rounded -S fg=magenta -T ' cricket ' "$bin/cricket drop $1"; }
+
+started=
+if ! pgrep -xiq ghostty; then # no drop-down without Ghostty, so use its first window
+  started=1
+  open -a Ghostty
+fi
+
+read -r name _ < <(client)
+if [ -z "$name" ]; then # the drop-down is only now being made
+  for _ in {1..50}; do
+    sleep 0.1
+    read -r name _ < <(client)
+    [ -n "$name" ] && scores "$name" && exit
+  done
+  exit 1
+fi
+
+scores "$name" & # does nothing if they are open already
+sleep 0.6
+read -r _ flags < <(client)
+case $flags in *focused*) ;; *) tmux display-popup -C -c "$name" ;; esac
+wait

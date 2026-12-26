@@ -250,6 +250,33 @@
                                     }
                                 ],
                                 "description": "Telegram"
+                            },
+                            {
+                                "type": "basic",
+                                "description": "Cricket scores",
+                                "from": {
+                                    "key_code": "k",
+                                    "modifiers": {
+                                        "mandatory": [
+                                            "right_option"
+                                        ],
+                                        "optional": [
+                                            "caps_lock"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "shell_command": "$HOME/dotfiles/bin/cricket-drop"
+                                    },
+                                    {
+                                        "key_code": "spacebar",
+                                        "modifiers": [
+                                            "left_command",
+                                            "left_shift"
+                                        ]
+                                    }
+                                ]
                             }
                         ]
                     },

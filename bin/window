@@ -21,6 +21,7 @@ until tmux new-session -d -s "$name" -x "${cols:-120}" -y "${rows:-40}" -c "$dir
   fi
 done
 tmux set-option -t "=$name:" detach-on-destroy on # "exit" closes the window
+[ -n "$GHOSTTY_QUICK_TERMINAL" ] && tmux set-option -g @drop "$name" # bin/cricket-drop looks for it
 
 closed=
 trap 'closed=1' HUP TERM
