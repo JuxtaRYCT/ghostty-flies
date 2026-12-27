@@ -1,4 +1,4 @@
-// Prints processor, memory and battery use, and the live cricket score, for the tmux ribbon.
+// Prints processor, memory and battery use, the live cricket score and what is playing, for the tmux ribbon.
 // One small program instead of the dozen that ps, vm_stat, pmset and awk need.
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/ps/IOPSKeys.h>
@@ -8,7 +8,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/sysctl.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -55,6 +57,17 @@ static int battery(int *charging) {
   return percent;
 }
 
+// Starts a program of its own, which tmux must not wait for.
+static void start(const char *path, const char *what) {
+  fflush(stdout);
+  if (fork()) return;
+  setsid();
+  int null = open("/dev/null", O_RDWR);
+  for (int i = 0; i < 3; i++) dup2(null, i);
+  execl(path, path, what, (char *)NULL);
+  _exit(1);
+}
+
 // The live cricket score. bin/cricket writes it down together with the time of
 // the next look, so this only reads a small file and starts that look when due.
 static void cricket(void) {
@@ -69,18 +82,69 @@ static void cricket(void) {
     fclose(f);
   }
   fflush(stdout);
-  if (time(NULL) < due || fork()) return;
-  setsid(); // tmux must not wait for it
-  int null = open("/dev/null", O_RDWR);
-  for (int i = 0; i < 3; i++) dup2(null, i);
+  if (time(NULL) < due) return;
   snprintf(path, sizeof path, "%s/dotfiles/bin/cricket", home);
-  execl(path, path, "ribbon", (char *)NULL);
-  _exit(1);
+  start(path, "ribbon");
+}
+
+// What is playing, with buttons (tmux.conf says what a click on each range does). The
+// listener writes it down and wakes tmux when it changes, see music/listen.js. The part
+// of the title that has played has a brighter background.
+static void music(void) {
+  const char *home = getenv("HOME");
+  char path[1024], line[10][1024] = {{0}};
+  if (!home) return;
+  snprintf(path, sizeof path, "%s/.cache/rice/music/asked", home); // the listener ends when nobody asks any more
+  int fd = open(path, O_CREAT | O_WRONLY | O_CLOEXEC, 0600);
+  if (fd >= 0) futimes(fd, NULL), close(fd);
+  snprintf(path, sizeof path, "%s/.cache/rice/music/lock", home);
+  fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+  int alone = !flock(fd, LOCK_EX | LOCK_NB) || fd < 0;
+  if (fd >= 0) close(fd);
+  snprintf(path, sizeof path, "%s/.cache/rice/music/now", home);
+  FILE *f = alone ? NULL : fopen(path, "r"); // without a listener it may be old
+  int lines = 0;
+  while (f && lines < 10 && fgets(line[lines], sizeof line[0], f)) line[lines][strcspn(line[lines], "\n")] = 0, lines++;
+  if (f) fclose(f);
+  if (alone) {
+    snprintf(path, sizeof path, "%s/.cache/rice/player", home);
+    start(path, "listen");
+  }
+  if (lines < 10) return;
+  struct timeval now;
+  gettimeofday(&now, NULL);
+  int playing = !strcmp(line[0], "playing");
+  double length = atof(line[4]), since = now.tv_sec - atof(line[6]), place = atof(line[5]) + (playing ? since : 0);
+  if (!playing && since > 600) return; // paused and forgotten
+
+  // Websites choose their titles, so nothing in them may mean something to tmux
+  char name[2100];
+  snprintf(name, sizeof name, "%s%s%s", line[1], line[2][0] ? " · " : "", line[2]);
+  int cells = 0, end = 0, most = 30, starts[64], n = 0, more = 0;
+  for (unsigned char *c = (unsigned char *)name; c[end];) {
+    int size = c[end] < 0x80 ? 1 : c[end] < 0xe0 ? 2 : c[end] < 0xf0 ? 3 : 4, wide = size == 4 || (size == 3 && c[end] >= 0xe3) ? 2 : 1;
+    if (cells + wide > most || n > 60) { more = 1; break; }
+    if (c[end] == '#' || c[end] == '`' || c[end] < 0x20) c[end] = ' ';
+    starts[n++] = end; cells += wide;
+    for (int i = 0; i < size && c[end]; i++) end++;
+  }
+  starts[n] = end;
+  int done = length > 0 ? (int)(n * place / length + .5) : 0;
+  if (done > n) done = n;
+  if (done < 0) done = 0;
+  const char *text = playing ? "#dde4f5" : "#7785a6";
+  printf("#[range=user|music]#[fg=#222c4a]\ue0b6#[bg=#222c4a]#[fg=#ff6fb5]\U000f075a #[fg=%s]#[bg=#4a3a78]%.*s#[bg=#222c4a]%.*s%s#[norange]", text, starts[done], name, end - starts[done], name + starts[done], more ? "…" : "");
+  printf(" #[range=user|mprev]#[fg=%s] \U000f04ae #[norange]#[range=user|mtoggle]#[fg=#ff6fb5] %s #[norange]#[range=user|mnext]#[fg=%s] \U000f04ad#[norange]#[bg=default]#[fg=#222c4a]\ue0b4 ",
+         strstr(line[9], "PreviousTrack") ? "#9aa7c7" : "#3a4668", playing ? "\U000f03e4" : "\U000f040a", strstr(line[9], "NextTrack") ? "#9aa7c7" : "#3a4668");
 }
 
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "cricket")) {
     cricket();
+    return 0;
+  }
+  if (argc > 1 && !strcmp(argv[1], "music")) {
+    music();
     return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "battery")) {

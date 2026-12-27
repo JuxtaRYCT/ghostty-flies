@@ -12,7 +12,7 @@ plugin manager, so the shell starts in about 30 ms.
 **Contents:** [Keys](#keys) · [Scenery](#scenery) · [Look](#look) · [Ribbon](#ribbon) ·
 [Hover and click](#hover-and-click) · [Tab lists](#tab-lists) · [Clearing](#clearing) ·
 [Prompt and commands](#prompt-and-commands) · [Projects and dashboard](#projects-and-dashboard) · [Logo](#logo) ·
-[Cricket](#cricket) · [Easy mode](#easy-mode) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
+[Music](#music) · [Cricket](#cricket) · [Easy mode](#easy-mode) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
 [Files](#files) · [Credits](#credits)
 
 ## Keys
@@ -36,6 +36,7 @@ Press `ctrl+b` first for these. The ribbon turns yellow while it waits for the s
 | `f` | Pick a project |
 | `e` | Pick the scenery |
 | `s` | Cricket scores over whatever you are doing |
+| `m` | [Music](#music) with lyrics, and back |
 | `H` `J` `K` `L` | Resize the split |
 | `ctrl+l` | Clear the screen while splits are open |
 | `r` | Reload the tmux settings |
@@ -104,7 +105,7 @@ Old prints, paintings and space photographs with gentle motion.
 Every window has a ribbon of rounded pills along the top.
 
 - **Left:** project, folder, git branch, then your windows with an icon for the program in each. `*` means changed files, `⇡` commits to push and `⇣` commits to pull.
-- **Right:** processor and memory use, battery, date and time. Processor and memory hide in windows narrower than 120 columns.
+- **Right:** what is [playing](#music), a live [cricket](#cricket) match, processor and memory use, battery, date and time. Music hides in windows narrower than 150 columns. Processor and memory hide in windows narrower than 120 columns.
 
 Folder and branch update as soon as you `cd`. One small C program reads processor, memory and
 battery, instead of a chain of shell commands.
@@ -170,6 +171,7 @@ never waits for it.
 | `gs`, `gb` | Git status and branches |
 | `z name` | Jump to a folder you have visited |
 | `dash` | Dashboard |
+| `music` | [What is playing](#music), with lyrics |
 | `cricket` | [Cricket scores](#cricket) |
 | `easy` | [Easy mode](#easy-mode), to save battery |
 
@@ -179,7 +181,7 @@ Scripts, pipes and coding agents still get the real `ls` and `cat`.
 ## Projects and dashboard
 
 - **Projects** (`ctrl+b`, then `f`): lists the git repositories on your Desktop and opens the one you pick in its own tmux session, which keeps running when you switch away.
-- **Dashboard** (`dash`): system info with the moving [logo](#logo), a shell, btop and the [cricket](#cricket) scores. btop and cricket stop while nobody is looking at them. In a small window they get windows of their own.
+- **Dashboard** (`dash`): system info with the moving [logo](#logo), [music](#music) with lyrics, a shell, btop and the [cricket](#cricket) scores. Music, btop and cricket stop while nobody is looking at them. In a small window they get windows of their own.
 
 ## Logo
 
@@ -192,6 +194,47 @@ It is real graphics in the terminal, at up to 120 frames a second for 2.6 second
 after about 30 ms, so you can type while it plays. On the dashboard, a glint runs across it every
 12 seconds, but only while someone is looking. In easy mode it stands still, and terminals that
 can't show it get a ghost made of dots.
+
+## Music
+
+Shows what your Mac is playing, from Spotify, Apple Music or a video in the browser, with controls and
+lyrics that follow the song.
+
+![Two views of a song: lyrics above a landscape of dots, and lyrics above three planets on dotted rings](docs/music.jpg)
+
+*The song in the picture is made up.*
+
+| Where | How |
+|---|---|
+| Any folder | `music` |
+| Any terminal window | `ctrl+b`, then `m`, or click the title in the ribbon; the same again goes back |
+| Ribbon | Title and artist, with a brighter background for the part already played. Click the buttons for previous, pause and next |
+| Dashboard | A panel above the shell |
+| Scripts | `music now`, `music toggle`, `music next`, `music prev`, `music seek 90` or `music seek +10` |
+
+The line being sung is bright, the others fade with distance. A ring of light runs through the dots with
+every new line. In the orbit scene, the outer planet goes round once per song. Videos show their title.
+The dots follow the time and the lyrics, not the sound itself.
+
+| Key | What it does |
+|---|---|
+| space, `n`, `p` | Play or pause, next, previous |
+| `←` `→` | 5 seconds back or ahead; you can also click or drag the line at the bottom |
+| `↑` `↓` or the mouse wheel | Look through the lyrics; click a line to jump to it |
+| `-` `=` | Quieter, louder |
+| `s`, `r` | Shuffle, repeat, if the app allows it |
+| `[` `]` | Lyrics half a second earlier or later, remembered for this song |
+| `l` | Look for lyrics again, also for a video |
+| `v`, `c` | Waves or orbit, color or white |
+| `o`, `?`, `q` | Open the app that plays, help, close |
+
+**Lyrics** come from [lrclib.net](https://lrclib.net), a free service without an account. It receives the
+title, artist, album and length of each song you play while the view or the panel is open. For videos nothing is sent until you press
+`l`. Lyrics are kept in `~/.cache/rice/music`, so each song is asked for once.
+
+macOS has no official way to read what is playing, so this uses the private one that fastfetch uses too. An update of
+macOS could break it. A small helper (about 30 MB) waits for macOS to report a change and uses no
+processor time until then. While a song plays, the full view takes about 15% of one processor core, and nothing when paused or hidden.
 
 ## Cricket
 
@@ -323,6 +366,7 @@ easy status       # also: easy on, easy off
 | btop in the dashboard | Every 2 seconds | Every 10 seconds |
 | Logo | Animated | Still |
 | Neovim | Smooth scrolling, animated logo | Both off |
+| Music | Dots and lyrics move | Still, with a new picture for each line |
 | Cricket, during a live match | Every 15 seconds, with moments | Every minute, without them |
 
 Colors, glass, ribbon, lists and keys stay the same, and your scene and its opacity come back
@@ -354,7 +398,7 @@ and the window keys also need [Rectangle](https://rectangleapp.com) with its def
 
 This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 
-1. Install the tools. The two small C programs and the cricket scores also need Apple's command line tools (`xcode-select --install`).
+1. Install the tools. The small C programs and the cricket scores also need Apple's command line tools (`xcode-select --install`).
 
    ```sh
    brew install tmux fzf eza bat zoxide ripgrep btop fastfetch ffmpeg neovim fd lazygit tree-sitter-cli delve zsh-autosuggestions zsh-fast-syntax-highlighting
@@ -392,6 +436,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | Glow strength | `STRENGTH` in `ghostty/shaders/bloom.glsl` |
 | Cursor trail | `TRAIL` in `ghostty/shaders/light.glsl` |
 | Which cricket matches come first | `FAVORITE` and `BIG_LEAGUES` at the top of `cricket/feed.py` |
+| No music in the ribbon | Remove `$R_MUSIC` from `status-right` in `tmux/tmux.conf` |
 | No cricket in the ribbon | Remove `$R_CRICKET` from `status-right` in `tmux/tmux.conf` |
 | Shape of the ribbon | The `CAP` and `JOIN` lines in `tmux/tmux.conf` |
 | Colors | `ghostty/themes/bluehour`; the ribbon has its own at the top of its section in `tmux/tmux.conf`, and Neovim in `nvim/colors/bluehour.lua` |
@@ -412,9 +457,10 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | `tmux/` | Ribbon, splits and keys |
 | `nvim/` | Neovim: `lua/rice` is written for this setup, `lua/plugins` sets up the plugins |
 | `zsh/` | Prompt, commands, hovering, Tab lists and clear animations |
-| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `cricket`, `easy` and helpers |
+| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `music`, `cricket`, `easy` and helpers |
 | `cricket/` | The cricket scores: loading, layout and the screen (Python, nothing to install) |
-| `src/` | C programs that fill the ribbon, animate the logo and pack films |
+| `music/` | The helper that hears from macOS what is playing |
+| `src/` | C programs that fill the ribbon, show the music, animate the logo and pack films |
 | `karabiner/`, `btop/`, `fastfetch/`, `gitter/` | Hotkeys, system monitor, dashboard info and git |
 
 ## Credits
@@ -423,4 +469,5 @@ Inspired by linkarzu's [macOS Ricing for Power Users](https://www.youtube.com/wa
 
 Films: NASA's Goddard Space Flight Center/SDO, NASA's Scientific Visualization Studio, NASA/PMC Turbo and
 ESO/B. Tafreshi ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), all recolored and turned into dots.
+Lyrics: [lrclib.net](https://lrclib.net).
 Every picture and film is listed with its source in [ghostty/scenes/CREDITS.md](ghostty/scenes/CREDITS.md).

@@ -1,6 +1,6 @@
 #!/bin/bash
 export PATH=/opt/homebrew/bin:$PATH
-# Dashboard: system info and a shell on the left, btop and cricket on the right.
+# Dashboard: system info, music and a shell on the left, btop and cricket on the right.
 bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ -n "$TMUX" ]; then
   cols=$(tmux display-message -p '#{client_width}') rows=$(tmux display-message -p '#{client_height}')
@@ -24,7 +24,7 @@ if [ -z "$(find_window)" ]; then
   shell=$(tmux split-window -v -l 35% -t "$info" -P -F '#{pane_id}' -c "$HOME")
   tmux select-pane -t "$shell"
 fi
-# Wakes btop and cricket when you come back to their window.
+# Wakes btop, cricket and music when you come back to their window.
 tmux set-hook -t '=dash:' session-window-changed 'wait-for -S dash-shown'
 
 # Cricket goes below btop, or in its own window where btop would get too small.
@@ -36,6 +36,17 @@ if ! tmux list-panes -s -t '=dash' -F '#{pane_start_command}' | grep -q 'cricket
     tmux split-window -v -d -l "$size" -t "$btop" "$bin/cricket panel"
   else
     tmux new-window -d -t '=dash:' -n cricket "$bin/cricket panel"
+  fi
+fi
+# Music goes above the shell, or in its own window.
+if ! tmux list-panes -s -t '=dash' -F '#{pane_start_command}' | grep -q 'music panel'; then
+  read -r info height _ < <(tmux list-panes -s -t '=dash' -F '#{pane_id} #{window_height} #{pane_start_command}' | grep deck-info)
+  if [ "${height:-0}" -ge 44 ]; then
+    shell=$(tmux list-panes -t "$info" -F '#{pane_id} #{pane_left} #{pane_top} #{pane_start_command}' | awk '$2 == 0 && $3 > 0 && !/dotfiles/ { print $1; exit }')
+    [ -n "$shell" ] && tmux resize-pane -t "$info" -y 23 # as much as the text beside the logo needs
+    tmux split-window -v -b -d -l 13 -t "${shell:-$info}" "$bin/music panel"
+  else
+    tmux new-window -d -t '=dash:' -n music "$bin/music panel"
   fi
 fi
 tmux select-window -t "$(find_window)" # it may have another window in front

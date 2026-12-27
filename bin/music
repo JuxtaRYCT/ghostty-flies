@@ -1,0 +1,5 @@
+#!/bin/bash
+# What is playing, with lyrics: "music". Also music toggle, next, prev, seek +10, now.
+player=~/.cache/rice/player
+[ -x "$player" ] || "${BASH_SOURCE[0]%/*}/build"
+exec "$player" "$@"

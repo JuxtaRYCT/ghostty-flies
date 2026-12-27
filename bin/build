@@ -1,8 +1,14 @@
 #!/bin/bash
-# Builds the ribbon helper and the logo of fastfetch. tmux runs this when one is missing or out of date.
+# Builds the small programs of the rice when they are missing or older than their source.
+# tmux runs this when it starts.
 dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 mkdir -p ~/.cache/rice
-/usr/bin/cc -O3 -ffast-math -Wall -framework ImageIO -framework CoreGraphics -framework CoreFoundation "$dir/src/logo.c" -o ~/.cache/rice/logo.new &&
-  mv ~/.cache/rice/logo.new ~/.cache/rice/logo
-/usr/bin/cc -O2 -Wall -framework IOKit -framework CoreFoundation "$dir/src/ribbon.c" -o ~/.cache/rice/ribbon.new &&
-  mv ~/.cache/rice/ribbon.new ~/.cache/rice/ribbon
+build() { # source, then what the compiler needs
+  local source=$dir/src/$1 to=~/.cache/rice/${1%.*}
+  shift
+  [ -x "$to" ] && [ ! "$source" -nt "$to" ] && return
+  /usr/bin/cc -O3 -ffast-math -Wall "$@" "$source" -o "$to.new" && mv "$to.new" "$to"
+}
+build logo.c -framework ImageIO -framework CoreGraphics -framework CoreFoundation
+build ribbon.c -framework IOKit -framework CoreFoundation
+build player.m -fobjc-arc -framework AppKit -framework CoreAudio -framework AudioToolbox
