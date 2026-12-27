@@ -389,6 +389,10 @@ float dither(ivec2 d) { // spreads steps between dot sizes over a 4x4 pattern
     return (float(((z & 1) << 3) | ((y & 1) << 2) | (z & 2) | (y >> 1)) + 0.5) / 16.0;
 }
 
+// Calmer behind code: Neovim's cursor is one shade off the usual pink (nvim/colors/bluehour.lua).
+const float BEHIND_CODE = 0.5;
+float behindCode() { return floor(iCurrentCursorColor.rgb * 255.0 + 0.5) == vec3(255.0, 111.0, 180.0) ? BEHIND_CODE : 1.0; }
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     ivec2 at = ivec2(fragCoord);
     fragColor = texelFetch(iChannel0, at, 0);
@@ -423,7 +427,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         float r = sqrt((float(i) + 0.5) / 12.0), a = float(i) * 2.39996;
         text += covered(texture(iChannel0, (mid + vec2(cos(a) * 1.05, sin(a) * 0.72) * r * line) / iResolution.xy));
     }
-    c *= code.x * 0.05 * mix(1.0, NEAR_TEXT, min(text, 1.0));
+    c *= code.x * 0.05 * behindCode() * mix(1.0, NEAR_TEXT, min(text, 1.0));
 
     // Nearly transparent marks this pixel as a message: 0.4 a square, 0 a point.
     fragColor = vec4(c, lit ? 0.4 : 0.0);

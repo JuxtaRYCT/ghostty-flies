@@ -45,6 +45,27 @@ config-file = ?~/.local/state/rice/easy.conf
 # cmd+K goes to tmux and the shell, which animate it (zsh/animate.zsh).
 keybind = cmd+k=csi:107;9u
 
+# ---- Mac shortcuts in Neovim ----
+# Ghostty sends each as a number that tmux knows (tmux/tmux.conf), and tmux passes it on
+# only where Neovim is running. cmd+c also still copies what you selected in the terminal.
+keybind = cmd+p=text:\x1b[9001~
+keybind = cmd+shift+f=text:\x1b[9002~
+keybind = cmd+shift+o=text:\x1b[9003~
+keybind = cmd+b=text:\x1b[9004~
+keybind = cmd+j=text:\x1b[9005~
+keybind = cmd+l=text:\x1b[9006~
+keybind = cmd+s=text:\x1b[9007~
+keybind = cmd+f=text:\x1b[9008~
+keybind = cmd+/=text:\x1b[9009~
+keybind = cmd+z=text:\x1b[9010~
+keybind = cmd+shift+z=text:\x1b[9011~
+keybind = cmd+.=text:\x1b[9012~
+keybind = cmd+c=copy_to_clipboard:mixed
+keybind = chain=text:\x1b[9013~
+keybind = cmd+x=text:\x1b[9014~
+keybind = cmd+arrow_left=text:\x1b[9015~
+keybind = cmd+arrow_right=text:\x1b[9016~
+
 # ---- Every window starts in tmux, for the ribbon ----
 # Delete this line to get plain windows back.
 command = /Users/juxtar/dotfiles/bin/window

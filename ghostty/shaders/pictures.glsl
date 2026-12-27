@@ -236,6 +236,10 @@ vec3 drawScene(int id, vec2 q, float t) {
     return alley(q, t);
 }
 
+// Calmer behind code: Neovim's cursor is one shade off the usual pink (nvim/colors/bluehour.lua).
+const float BEHIND_CODE = 0.5;
+float behindCode() { return floor(iCurrentCursorColor.rgb * 255.0 + 0.5) == vec3(255.0, 111.0, 180.0) ? BEHIND_CODE : 1.0; }
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     ivec2 at = ivec2(fragCoord);
     fragColor = texelFetch(iChannel0, at, 0);
@@ -264,7 +268,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         text += covered(texture(iChannel0, (mid + vec2(cos(a) * 1.05, sin(a) * 0.72) * r * line) / iResolution.xy));
     }
     float level = light(c);
-    c *= code.x * 0.05 * mix(1.0, NEAR_TEXT, min(text, 1.0));
+    c *= code.x * 0.05 * behindCode() * mix(1.0, NEAR_TEXT, min(text, 1.0));
 
     // Nearly transparent marks this pixel as a message. How transparent says how
     // wide the dot is: brighter parts of the picture get bigger dots.

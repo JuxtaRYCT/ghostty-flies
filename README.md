@@ -226,6 +226,51 @@ A live match loads every 15 seconds, the ribbon looks every 20, and both slow do
 breaks and quiet days. The ribbon hides a Test after stumps. The scores come from ESPN's public
 feed. It needs no account or key, but it is not an official service, so it could change one day.
 
+## Neovim
+
+`v` opens Neovim in the same look, set up as a full code editor.
+
+![The start screen and a TypeScript file in Neovim, over the dimmed scenery](docs/nvim.jpg)
+
+The scenery stays, at half its brightness while you are in Neovim; `space u b` switches to a solid background.
+Without a file, the logo plays once over your recent files and projects.
+
+The usual Mac shortcuts work next to the Vim keys:
+
+| Keys | What it does |
+|---|---|
+| `cmd+p` | Open a file |
+| `cmd+shift+f` | Search in all files |
+| `cmd+shift+o` | Go to a function or type in this file |
+| `cmd+b`, `cmd+j`, `cmd+l` | Show or hide the file tree, a terminal, Claude Code |
+| `cmd+s`, `cmd+z`, `cmd+shift+z` | Save, undo, redo |
+| `cmd+f`, `cmd+/`, `cmd+.` | Find, comment, quick fix |
+| `cmd+c`, `cmd+x`, `cmd+left`, `cmd+right` | Copy, cut, start and end of the line |
+
+Everything else is behind `space`: press it and wait a moment, and a menu shows what comes next.
+
+| Keys | What it does |
+|---|---|
+| `H`, `L` | Previous and next open file |
+| `s` and two letters | Jump there |
+| `gd`, `grr`, `K` | Definition, where it is used, what it is |
+| `space c r`, `space c a` | Rename everywhere, quick fix |
+| `space g g`, `space g d` | Git window (lazygit), review all changes side by side |
+| `space r r` | Search and replace in the whole project |
+| `space t t`, `space t s` | Run this test, list of tests |
+| `F9`, `F5`, `F10`, `F11` | Debugger: stop here, start, next line, go inside |
+| `space ?` | Search all keys |
+
+- **Mouse:** rest on a word to see its type or its problem. Click file pills, the ribbon and the path above the code.
+- **Claude Code:** `cmd+l` opens it in a split beside the code. It sees the open file and your selection, and nothing is sent until
+  you ask something. `space a s` gives it the selection. Its edits open side by side: `space a y` accepts, `space a n` rejects.
+- **Languages:** TypeScript, React, Astro, Tailwind, Rust, Go, Python, Kotlin, Lua, shell, HTML, CSS, JSON, YAML, TOML, Docker and Markdown.
+- **Formatting:** saving formats Go and Rust always, and other languages only in projects that have settings for Prettier, Biome, Ruff or StyLua.
+- **Speed:** Neovim starts in 13 ms, and with a file in 50 to 135 ms, most of it loading the color rules of the language. Idle, it uses no processor time.
+
+`:Tools` installs or completes the language tools (2.5 GB, of which Kotlin is 1.2 GB; take it out of the lists in
+`nvim/lua/plugins/code.lua` if you don't need it). `space q l` updates the plugins.
+
 ## Easy mode
 
 The same terminal with everything that moves switched off, for long days on battery.
@@ -242,6 +287,7 @@ easy status       # also: easy on, easy off
 | Ribbon | Every 10 seconds | Every 30 seconds |
 | btop in the dashboard | Every 2 seconds | Every 10 seconds |
 | Logo | Animated | Still |
+| Neovim | Smooth scrolling, animated logo | Both off |
 | Cricket, during a live match | Every 15 seconds, with moments | Every minute, without them |
 
 Colors, glass, ribbon, lists and keys stay the same, and your scene and its opacity come back
@@ -276,7 +322,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 1. Install the tools. The two small C programs and the cricket scores also need Apple's command line tools (`xcode-select --install`).
 
    ```sh
-   brew install tmux fzf eza bat zoxide ripgrep btop fastfetch ffmpeg zsh-autosuggestions zsh-fast-syntax-highlighting
+   brew install tmux fzf eza bat zoxide ripgrep btop fastfetch ffmpeg neovim fd lazygit tree-sitter-cli delve zsh-autosuggestions zsh-fast-syntax-highlighting
    brew install --cask ghostty font-jetbrains-mono-nerd-font karabiner-elements rectangle
    ```
 
@@ -290,12 +336,13 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 
    ```sh
    mkdir -p ~/.config
-   for app in ghostty tmux fastfetch btop karabiner; do ln -s ~/dotfiles/$app ~/.config/$app; done
+   for app in ghostty tmux nvim fastfetch btop karabiner; do ln -s ~/dotfiles/$app ~/.config/$app; done
    echo 'source ~/dotfiles/zsh/rice.zsh' >> ~/.zshrc
    ```
 
 4. In the last line of `ghostty/config`, change `/Users/juxtar` to your home folder.
-5. Open Ghostty, run `film` to get the film scenes, then press `cmd+shift+s`. The drop-down terminal needs Accessibility permission, which macOS asks for.
+5. Open Ghostty, run `v` and in it `:Tools`, which installs the language tools. Debugging Go and Rust also needs `sudo DevToolsSecurity -enable` once.
+6. Run `film` to get the film scenes, then press `cmd+shift+s`. The drop-down terminal needs Accessibility permission, which macOS asks for.
 
 ## Change it or turn it off
 
@@ -311,7 +358,9 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | Which cricket matches come first | `FAVORITE` and `BIG_LEAGUES` at the top of `cricket/feed.py` |
 | No cricket in the ribbon | Remove `$R_CRICKET` from `status-right` in `tmux/tmux.conf` |
 | Shape of the ribbon | The `CAP` and `JOIN` lines in `tmux/tmux.conf` |
-| Colors | `ghostty/themes/bluehour`; the ribbon has its own at the top of its section in `tmux/tmux.conf` |
+| Colors | `ghostty/themes/bluehour`; the ribbon has its own at the top of its section in `tmux/tmux.conf`, and Neovim in `nvim/colors/bluehour.lua` |
+| Scenery behind code | `BEHIND_CODE` in `ghostty/shaders/drawn.glsl`, `pictures.glsl` and `film.glsl` |
+| Keys in Neovim | `nvim/lua/rice/keys.lua` |
 | Another picture instead of the logo | `logo` in `fastfetch/config.jsonc`; `fastfetch/art` has a ghost, a moonrise, a cat and a planet |
 | Speed and colors of the logo | The top of `src/logo.c`, then run `bin/build` |
 | Folders searched for projects | `roots` in `bin/proj` |
@@ -325,6 +374,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 |---|---|
 | `ghostty/` | Settings, theme, shaders (glow, trail, clearing, scenery) and scene pictures |
 | `tmux/` | Ribbon, splits and keys |
+| `nvim/` | Neovim: `lua/rice` is written for this setup, `lua/plugins` sets up the plugins |
 | `zsh/` | Prompt, commands, hovering, Tab lists and clear animations |
 | `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `cricket`, `easy` and helpers |
 | `cricket/` | The cricket scores: loading, layout and the screen (Python, nothing to install) |

@@ -20,6 +20,10 @@ float dither(ivec2 d) { // spreads steps between dot sizes over a 4x4 pattern
     return (float(((z & 1) << 3) | ((y & 1) << 2) | (z & 2) | (y >> 1)) + 0.5) / 16.0;
 }
 
+// Calmer behind code: Neovim's cursor is one shade off the usual pink (nvim/colors/bluehour.lua).
+const float BEHIND_CODE = 0.5;
+float behindCode() { return floor(iCurrentCursorColor.rgb * 255.0 + 0.5) == vec3(255.0, 111.0, 180.0) ? BEHIND_CODE : 1.0; }
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     ivec2 at = ivec2(fragCoord);
     fragColor = texelFetch(iChannel0, at, 0);
@@ -53,7 +57,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     }
     float tone = level * float(TONES.length() - 1);
     int low = min(int(tone), TONES.length() - 2);
-    vec3 c = mix(TONES[low], TONES[low + 1], tone - float(low)) * code.x * 0.05 * mix(1.0, NEAR_TEXT, min(text, 1.0));
+    vec3 c = mix(TONES[low], TONES[low + 1], tone - float(low)) * code.x * 0.05 * behindCode() * mix(1.0, NEAR_TEXT, min(text, 1.0));
 
     // Nearly transparent marks this pixel as a message. How transparent says how
     // wide the dot is: brighter parts of the film get bigger dots.

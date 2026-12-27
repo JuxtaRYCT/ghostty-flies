@@ -3,6 +3,7 @@
 //   logo                      what fastfetch runs: room for the logo; then it plays in the background
 //   logo hold ID              only the room, for the dashboard, which plays it itself:
 //   logo stay ID COLS ROWS    plays, then glints now and then while someone is looking
+//   logo pipe ID COLS ROWS W H  plays into its output, for Neovim's start screen; W x H is a cell in pixels
 //   logo frame T FILE ...     single frames as raw RGBA, to look at while changing this file
 // Ghostty shows real pixels in text cells (the kitty graphics protocol). Frames go
 // through shared memory, so nothing is written to disk. In easy mode the logo stands
@@ -449,14 +450,14 @@ static int run(float length, int fps, int glint) { // time decides what is drawn
   return stop ? -1 : show(END, -1);
 }
 
-static int play(const char *file, int stay) {
+static int play(const char *file, int stay, int cw, int ch) { // with a cell size: into the output
   signal(SIGTTOU, SIG_IGN); // may write while the shell is in front
   struct sigaction a = {.sa_handler = quit};
   sigaction(SIGTERM, &a, NULL); sigaction(SIGHUP, &a, NULL); sigaction(SIGINT, &a, NULL);
-  if ((tty = open("/dev/tty", O_WRONLY)) < 0 || measure(file)) return 1;
+  signal(SIGPIPE, SIG_IGN);
+  if ((tty = cw ? 1 : open("/dev/tty", O_WRONLY)) < 0 || measure(file)) return 1;
   struct winsize w = {0};
-  ioctl(tty, TIOCGWINSZ, &w);
-  int cw = w.ws_col ? w.ws_xpixel / w.ws_col : 0, ch = w.ws_row ? w.ws_ypixel / w.ws_row : 0;
+  if (!cw && !ioctl(tty, TIOCGWINSZ, &w) && w.ws_col && w.ws_row) cw = w.ws_xpixel / w.ws_col, ch = w.ws_ypixel / w.ws_row;
   if (cw < 4 || ch < 8 || cw > 60 || ch > 120) cw = 17, ch = 37;
   size.w = cols * cw; size.h = rows * ch;
   size.scale = fminf((size.w - 60.f) / (mw - 2 * PAD), (size.h - 60.f) / (mh - 2 * PAD));
@@ -501,9 +502,9 @@ int main(int argc, char **argv) {
     }
     return 0;
   }
-  if ((!strcmp(mode, "play") || !strcmp(mode, "stay")) && argc > 4) {
+  if ((!strcmp(mode, "play") || !strcmp(mode, "stay") || (!strcmp(mode, "pipe") && argc > 6)) && argc > 4) {
     image = atoi(argv[2]); cols = atoi(argv[3]); rows = atoi(argv[4]);
-    return cols < 8 || cols > 64 || rows < 4 || rows > 40 || play(file, mode[0] == 's');
+    return cols < 8 || cols > 64 || rows < 4 || rows > 40 || play(file, mode[0] == 's', argc > 6 ? atoi(argv[5]) : 0, argc > 6 ? atoi(argv[6]) : 0);
   }
 
   cols = 44; rows = 15;

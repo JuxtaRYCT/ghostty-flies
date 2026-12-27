@@ -1,5 +1,6 @@
 # Loaded from ~/.zshrc. Parts: history, completion, tools, commands, prompt, plugins.
 [[ -o interactive ]] || return
+bindkey -e # zsh would switch to Vim keys by itself, because EDITOR is nvim
 
 _rice_cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh
 [[ -d $_rice_cache ]] || mkdir -p $_rice_cache
@@ -83,6 +84,10 @@ typeset -U path
 path+=(~/dotfiles/bin)
 # "dash" alone opens the dashboard. With arguments it is still the system shell.
 function dash { if (( $# )); then command dash "$@"; else deck; fi }
+
+# ---- Neovim ----
+export EDITOR=nvim VISUAL=nvim
+alias v=nvim vim=nvim
 
 # Without a keyboard attached (editors and agents running commands), stop here.
 [[ -t 0 ]] || return 0
