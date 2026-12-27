@@ -55,13 +55,16 @@ def ribbon():
         text = ""
         try:
             matches = feed.matches(only_now=True)
-            match = best_match(matches, starred())
-            if match and match["state"] == "in" and not views.stumps(match):
+            # The match you follow only comes first while it is played, or it would hide the others
+            match = best_match([m for m in matches if m["state"] == "in" and not views.stumps(m)], starred())
+            if match:
                 text = f"#[fg=#222c4a]\ue0b6#[bg=#222c4a,fg=#ff6fb5]\U000f0d6d #[fg=#dde4f5]{ribbon_text(match)}#[bg=default,fg=#222c4a]\ue0b4 "
                 wait = 60 if views.on_break(match) or feed.easy() else 20
             else:
                 starts = [m["start"] for m in matches if m["state"] == "pre" and (feed.followed(m) or m["id"] == starred())]
-                wait = min(max(min(starts, default=0) - time.time(), 60) if starts else 900, 900)
+                resting = any(views.stumps(m) and (feed.followed(m) or m["id"] == starred()) for m in matches if m["state"] == "in")
+                most = 300 if resting else 900  # nobody says when a Test goes on in the morning
+                wait = min(max(min(starts) - time.time(), 60) if starts else most, most)
         except Exception:
             wait = 60
             try:  # keep the last score for a while when the network drops

@@ -202,7 +202,7 @@ Live scores for every match ESPN covers, from anywhere.
 | Any folder | `cricket`, or `cricket india` to open the first match with that team or series |
 | Over any terminal window | `ctrl+b`, then `s`; the same keys or `esc` close it |
 | Any Mac app | Right option + `k` drops it down from the top, and hides it again |
-| Ribbon | The score of the match you follow, only while it is live. Click it to open everything |
+| Ribbon | The match you follow while it is played, otherwise the biggest live one. Click it to open everything |
 | Dashboard | A panel below btop |
 | Scripts | `cricket now` prints plain text, and so does `cricket \| cat` |
 
@@ -223,7 +223,8 @@ women come first, then other internationals, big leagues, and the rest.
 | `esc` | Close |
 
 A live match loads every 15 seconds, the ribbon looks every 20, and both slow down for rain,
-breaks and quiet days. The ribbon hides a Test after stumps. The scores come from ESPN's public
+breaks and quiet days. After stumps in the Test you follow, the ribbon
+shows another big match that is on, or nothing. The scores come from ESPN's public
 feed. It needs no account or key, but it is not an official service, so it could change one day.
 
 ## Neovim
