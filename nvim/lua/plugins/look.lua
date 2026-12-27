@@ -17,7 +17,6 @@ return {
       notifier = { style = "compact", timeout = 2500, margin = { top = 1, right = 1 } },
       lazygit = { win = { position = "float", width = 0.9, height = 0.9, border = "rounded" }, config = { disableStartupPopups = true, update = { method = "never" }, gui = { nerdFontsVersion = "3", border = "rounded" } }, theme = { activeBorderColor = { fg = "Statement", bold = true }, inactiveBorderColor = { fg = "FloatBorder" }, selectedLineBgColor = { bg = "Visual" }, optionsTextColor = { fg = "Function" }, searchingActiveBorderColor = { fg = "Statement", bold = true }, defaultFgColor = { fg = "Normal" }, unstagedChangesColor = { fg = "DiagnosticError" }, cherryPickedCommitBgColor = { fg = "Special" }, cherryPickedCommitFgColor = { fg = "Function" }, [241] = { fg = "Special" } } },
       zen = { toggles = { dim = false }, win = { width = 110 } },
-      terminal = { win = { position = "bottom", height = 0.32, wo = { winbar = "" } } },
       explorer = { replace_netrw = false },
       picker = {
         prompt = "❯ ",
@@ -31,7 +30,12 @@ return {
           { win = "preview", title = " {preview} ", border = "rounded", width = 0.56 } } } },
         sources = {
           files = { hidden = true }, smart = { hidden = true }, grep = { hidden = true },
-          explorer = { hidden = true, layout = { preset = "sidebar", preview = false, layout = { width = 34, backdrop = false } } },
+          explorer = { hidden = true, layout = { preset = "sidebar", preview = false, hidden = { "input" }, auto_hide = { "input" }, layout = { width = 34, min_width = 20, backdrop = false } },
+            actions = { rice_click = function(picker) -- one click opens
+              local at = vim.fn.getmousepos()
+              if at.line > 0 and at.winid == picker.list.win.win then picker:action("confirm") end
+            end },
+            win = { list = { keys = { ["<LeftRelease>"] = "rice_click", ["<2-LeftMouse>"] = false, ["q"] = { function() require("rice.dock").hide("files") end } } } } },
           projects = { dev = { "~/Desktop", "~/Desktop/Projects" }, patterns = { ".git", "package.json", "Cargo.toml", "go.mod" } },
         },
         -- esc closes at once, and the mouse works as in the terminal's lists
@@ -45,7 +49,7 @@ return {
           { icon = "󰍉 ", key = "/", desc = "Search in all files", action = ":lua Snacks.picker.grep()" },
           { icon = "󰉋 ", key = "p", desc = "Projects", action = ":lua Snacks.picker.projects()" },
           { icon = "󰦛 ", key = "s", desc = "Where you left off here", section = "session" },
-          { icon = "󰊢 ", key = "g", desc = "Git", action = ":lua Snacks.lazygit()", enabled = function() return Snacks.git.get_root() ~= nil end },
+          { icon = "󰊢 ", key = "g", desc = "Git", action = ":lua require('rice.dock').open('gitter')", enabled = function() return Snacks.git.get_root() ~= nil end },
           { icon = "󰝒 ", key = "n", desc = "New file", action = ":ene | startinsert" },
           { icon = "󰒓 ", key = ",", desc = "Settings", action = ":lua Snacks.picker.files({ cwd = vim.fn.stdpath('config'), follow = true })" },
           { icon = "󰗼 ", key = "q", desc = "Quit", action = ":qa" },
@@ -65,7 +69,7 @@ return {
   { "folke/which-key.nvim", event = "VeryLazy", opts = {
     preset = "helix", delay = 250, win = { border = "rounded" }, icons = { mappings = false, separator = "", group = "+" }, show_help = false,
     spec = {
-      { "<leader>a", group = "Claude Code" }, { "<leader>c", group = "code" }, { "<leader>d", group = "debugger" }, { "<leader>f", group = "find files" },
+      { "<leader>a", group = "Claude Code" }, { "<leader>c", group = "code" }, { "<leader>d", group = "debugger" }, { "<leader>f", group = "find files" }, { "<leader>o", group = "panels" },
       { "<leader>g", group = "git" }, { "<leader>q", group = "session, plugins, quit" }, { "<leader>r", group = "replace" }, { "<leader>s", group = "search" },
       { "<leader>t", group = "tests" }, { "<leader>u", group = "look and switches" }, { "<leader>w", group = "windows" }, { "<leader>p", group = "problems" },
       { "g", group = "go to" }, { "gr", group = "code actions" }, { "gs", group = "surround" }, { "[", group = "previous" }, { "]", group = "next" }, { "z", group = "folds" },

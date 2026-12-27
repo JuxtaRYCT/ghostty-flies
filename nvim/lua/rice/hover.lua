@@ -44,8 +44,13 @@ local function look()
   end, buf)
 end
 
-vim.keymap.set({ "n", "x" }, "<MouseMove>", function()
+vim.keymap.set({ "n", "x", "i" }, "<MouseMove>", function()
   local at = vim.fn.getmousepos()
+  local panels = package.loaded["rice.panels"]
+  if panels then
+    local strip = panels.hover(at)
+    if package.loaded["rice.list"] and package.loaded["rice.list"].hover(at) or strip then timer:stop() return "" end
+  end
   if shown and at.winid ~= shown then
     local line = over and vim.api.nvim_buf_is_valid(over[1]) and vim.api.nvim_buf_get_lines(over[1], over[2], over[2] + 1, false)[1] or ""
     local first, last = over and over[3] + 1 or 0, over and over[3] + 1 or 0
@@ -54,6 +59,6 @@ vim.keymap.set({ "n", "x" }, "<MouseMove>", function()
     if not over or at.line ~= over[2] + 1 or at.column < first or at.column > last then vim.schedule(close) end
   end
   timer:stop()
-  if not shown then timer:start(wait, 0, vim.schedule_wrap(look)) end
+  if not shown and vim.fn.mode() == "n" then timer:start(wait, 0, vim.schedule_wrap(look)) end
   return "<MouseMove>" -- others (menus) may want it too
 end, { expr = true })

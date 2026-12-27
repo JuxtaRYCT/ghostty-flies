@@ -65,6 +65,9 @@ keybind = chain=text:\x1b[9013~
 keybind = cmd+x=text:\x1b[9014~
 keybind = cmd+arrow_left=text:\x1b[9015~
 keybind = cmd+arrow_right=text:\x1b[9016~
+keybind = cmd+shift+x=text:\x1b[9017~
+keybind = cmd+shift+g=text:\x1b[9018~
+keybind = cmd+r=text:\x1b[9019~
 
 # ---- Every window starts in tmux, for the ribbon ----
 # Delete this line to get plain windows back.

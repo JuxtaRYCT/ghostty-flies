@@ -110,6 +110,34 @@ end
 local function open_files()
   return vim.tbl_filter(function(b) return vim.bo[b].buflisted and vim.bo[b].buftype == "" and (vim.api.nvim_buf_get_name(b) ~= "" or vim.bo[b].modified) end, vim.api.nvim_list_bufs())
 end
+-- Around the pills of open files: the project above the left panel, run and debug on the right
+function M.sides()
+  local panels = package.loaded["rice.panels"]
+  if not panels or not panels.active() then return "", "", 0 end
+  local pages, more = vim.api.nvim_list_tabpages(), ""
+  if #pages > 1 then -- a comparison is open in its own tab page
+    for i, page in ipairs(pages) do more = more .. ("%%%dT%%#%s# %d %%T"):format(i, page == vim.api.nvim_get_current_tabpage() and "RiceCapPink" or "RiceDim", i) end
+  end
+  local column, before = panels.code_column(), ""
+  if column > 8 then
+    local name = vim.fn.fnamemodify(vim.fn.getcwd(), ":t")
+    local room = column - 6
+    if vim.fn.strdisplaywidth(name) > room then name = vim.fn.strcharpart(name, 0, room - 1) .. "…" end
+    before = " %@v:lua.RiceProject@%#RiceCapBlue#\u{f024b} %#RicePanelTitle#" .. plain(name) .. "%X" .. (" "):rep(column - vim.fn.strdisplaywidth(name) - 3)
+  else
+    before, column = "    ", 4
+  end
+  local run = package.loaded["rice.terminals"]
+  local running, name = run and run.running(), run and run.run_name()
+  local text = running and "%@v:lua.RiceStop@%#RiceTextError# \u{f04db} stop %X" or "%@v:lua.RiceRun@%#RiceTextAdd# \u{f040a} %#RiceDim#" .. plain(name or "run") .. " %X"
+  local after = more .. text .. "%@v:lua.RiceDebugStart@%#RiceCapPink# \u{f00e4} %X  "
+  return before, after, column + vim.fn.strdisplaywidth(name or "run") + 12 + (#pages > 1 and #pages * 3 or 0)
+end
+function _G.RiceProject() require("snacks").picker.projects() end
+function _G.RiceRun(_, _, button) require("rice.terminals").run(button == "r") end
+function _G.RiceStop() require("rice.terminals").stop() end
+function _G.RiceDebugStart() require("dap").continue() end
+
 function M.tabs()
   local files, names, seen = open_files(), {}, {}
   for _, b in ipairs(files) do
@@ -130,25 +158,27 @@ function M.tabs()
       .. ("%%%d@v:lua.RiceClose@"):format(b) .. (on and "" or "%#RiceDarkDim#") .. close .. ("%%#RiceCap%s#%s%%X%%* "):format(color, RIGHT)
     width[i] = vim.fn.strdisplaywidth(name) + 8
   end
+  local before, after, taken = M.sides()
   -- Too many for one line: keep those around the current file
-  local first, last, used = at, at, width[at] or 0
+  local first, last, used = at, at, (width[at] or 0) + taken
   while true do
     local grew = false
     if parts[last + 1] and used + width[last + 1] < vim.o.columns - 6 then last = last + 1; used = used + width[last]; grew = true end
     if first > 1 and used + width[first - 1] < vim.o.columns - 6 then first = first - 1; used = used + width[first]; grew = true end
     if not grew then break end
   end
-  return (first > 1 and "%#RiceDim#‹ " or "") .. table.concat(parts, "", math.min(first, #parts + 1), last > #parts and #parts or last) .. (last < #parts and "%#RiceDim#›" or "") .. "%*%="
+  return before .. (first > 1 and "%#RiceDim#‹ " or "") .. table.concat(parts, "", math.min(first, #parts + 1), last > #parts and #parts or last) .. (last < #parts and "%#RiceDim#›" or "") .. "%*%=" .. after
 end
 
 function _G.RiceOpen(buf, _, button)
   if button == "m" then return _G.RiceClose(buf) end
-  if vim.bo.buftype ~= "" then vim.cmd.wincmd("p") end
+  local panels = package.loaded["rice.panels"]
+  if panels and panels.here() then panels.code() elseif vim.bo.buftype ~= "" then vim.cmd.wincmd("p") end
   vim.api.nvim_set_current_buf(buf)
 end
 function _G.RiceClose(buf) require("snacks").bufdelete(buf) end
-function _G.RiceGit() require("snacks").lazygit() end
-function _G.RiceProblems() vim.cmd("Trouble diagnostics toggle") end
+function _G.RiceGit() require("rice.dock").toggle("gitter") end
+function _G.RiceProblems() require("rice.dock").toggle("problems") end
 function _G.RiceLanguage() vim.cmd("checkhealth vim.lsp") end
 
 function M.step(by) -- to the next or previous file
@@ -164,7 +194,7 @@ vim.o.tabline = "%!v:lua.require'rice.ribbon'.tabs()"
 vim.o.showtabline = 0
 vim.api.nvim_create_autocmd({ "BufAdd", "BufDelete", "BufEnter", "BufWipeout", "BufFilePost" }, {
   callback = vim.schedule_wrap(function()
-    local want = #open_files() > 1 and 2 or 0
+    local want = (#open_files() > 1 or package.loaded["rice.panels"]) and 2 or 0
     if vim.o.showtabline ~= want then vim.o.showtabline = want end
   end),
 })

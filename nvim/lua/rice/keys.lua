@@ -3,13 +3,18 @@
 local map = function(mode, keys, to, desc, opts) vim.keymap.set(mode, keys, to, vim.tbl_extend("force", { desc = desc, silent = true }, opts or {})) end
 local snacks = function(name, ...) local args = { ... }; return function() local f = require("snacks"); for part in name:gmatch("[^.]+") do f = f[part] end; f(unpack(args)) end end
 
+local panel = function(what, ...) local args = { ... }; return function() if vim.fn.mode() ~= "n" then vim.cmd.stopinsert() end require("rice.dock")[what](unpack(args)) end end
+
 -- ---- Mac shortcuts ----
 map({ "n", "i", "x" }, "<D-p>", snacks("picker.smart"), "Open file")
 map({ "n", "i", "x" }, "<D-S-f>", snacks("picker.grep"), "Search in all files")
 map({ "n", "i", "x" }, "<D-S-o>", snacks("picker.lsp_symbols"), "Go to symbol")
-map({ "n", "i", "x" }, "<D-b>", snacks("explorer"), "File tree")
-map({ "n", "i", "x", "t" }, "<D-j>", snacks("terminal.toggle"), "Terminal")
-map({ "n", "i", "x" }, "<D-l>", "<cmd>ClaudeCode<cr>", "Claude Code")
+map({ "n", "i", "x", "t" }, "<D-b>", panel("toggle_side", "left"), "Left panel: files")
+map({ "n", "i", "x", "t" }, "<D-j>", panel("toggle_side", "bottom"), "Panel below: terminal")
+map({ "n", "i", "x", "t" }, "<D-l>", panel("toggle", "claude"), "Claude Code")
+map({ "n", "i", "x", "t" }, "<D-S-x>", panel("toggle", "extensions"), "Extensions")
+map({ "n", "i", "x", "t" }, "<D-S-g>", panel("toggle", "git"), "Changes")
+map({ "n", "i", "x", "t" }, "<D-r>", function() vim.cmd.stopinsert(); require("rice.dock"); require("rice.terminals").run() end, "Run this project, or this file")
 map({ "n", "i", "x" }, "<D-s>", "<cmd>silent! update<cr><esc>", "Save")
 map({ "n", "i" }, "<D-f>", "<esc>/", "Find in file", { silent = false })
 map("x", "<D-f>", "<esc>/\\%V", "Find in selection", { silent = false })
@@ -29,9 +34,15 @@ map("i", "<D-Right>", "<End>", "End of line")
 -- ---- Windows: ctrl + h j k l, also out into the next tmux pane ----
 for key, side in pairs({ h = "L", j = "D", k = "U", l = "R" }) do
   local go = function()
-    local before = vim.api.nvim_get_current_win()
-    vim.cmd.wincmd(key)
-    if vim.api.nvim_get_current_win() == before and vim.env.TMUX and vim.api.nvim_win_get_config(0).relative == "" then vim.system({ "tmux", "select-pane", "-t", vim.env.TMUX_PANE, "-" .. side }) end
+    local panels = package.loaded["rice.panels"]
+    if panels and panels.here() then
+      if panels.go(key) then return end
+    else
+      local before = vim.api.nvim_get_current_win()
+      vim.cmd.wincmd(key)
+      if vim.api.nvim_get_current_win() ~= before or vim.api.nvim_win_get_config(0).relative ~= "" then return end
+    end
+    if vim.env.TMUX then vim.system({ "tmux", "select-pane", "-t", vim.env.TMUX_PANE, "-" .. side }) end
   end
   map({ "n", "t" }, "<C-" .. key .. ">", go, "Window " .. ({ h = "left", j = "below", k = "above", l = "right" })[key])
 end
@@ -65,7 +76,7 @@ map("n", "<S-h>", function() require("rice.ribbon").step(-1) end, "Previous open
 map("n", "<leader><space>", snacks("picker.smart"), "Open file")
 map("n", "<leader>/", snacks("picker.grep"), "Search in all files")
 map("n", "<leader>,", snacks("picker.buffers"), "Open files")
-map("n", "<leader>e", snacks("explorer"), "File tree")
+map("n", "<leader>e", panel("open", "files"), "Go to the file tree")
 map("n", "<leader>x", snacks("bufdelete"), "Close file")
 map("n", "<leader>X", snacks("bufdelete.other"), "Close other files")
 map("n", "<leader>n", "<cmd>enew<cr>", "New file")
@@ -91,11 +102,23 @@ map("n", "<leader>su", snacks("picker.undo"), "Undo history")
 map("n", "<leader>si", snacks("picker.icons"), "Icons")
 map("n", "<leader>s.", snacks("picker.resume"), "Last search again")
 
+-- ---- Panels: also the icons at the edges of the window ----
+for key, p in pairs({ f = { "files", "Files" }, c = { "git", "Changes" }, s = { "search", "Find and replace" }, x = { "extensions", "Extensions" }, o = { "outline", "Outline" }, a = { "claude", "Claude Code" },
+  t = { "terminal", "Terminal" }, p = { "problems", "Problems" }, r = { "run", "Run" }, e = { "tests", "Tests" }, d = { "debug", "Debug" }, g = { "gitter", "Gitter" } }) do
+  map("n", "<leader>o" .. key, panel("toggle", p[1]), p[2])
+end
+map("n", "<leader>ob", panel("bigger"), "Bigger or smaller")
+map("n", "<leader>oh", panel("only_code"), "Hide all, or bring them back")
+map("n", "<leader>cr", function() require("rice.dock"); require("rice.terminals").run() end, "Run (cmd+r)")
+map("n", "<leader>cR", function() require("rice.dock"); require("rice.terminals").run(true) end, "Run something else")
+
 -- ---- Git ----
-map("n", "<leader>gg", snacks("lazygit"), "Git window (lazygit)")
+map("n", "<leader>gg", panel("toggle", "gitter"), "Gitter: branches and history")
+map("n", "<leader>gc", panel("toggle", "git"), "Changes and commit")
+map("n", "<leader>gz", snacks("lazygit"), "lazygit")
 map("n", "<leader>gl", snacks("picker.git_log"), "History")
-map("n", "<leader>gf", snacks("picker.git_log_file"), "History of this file")
-map("n", "<leader>gB", snacks("picker.git_branches"), "Branches")
+map("n", "<leader>gf", function() require("rice.dock").gitter("log", "%") end, "History of this file")
+map("n", "<leader>gB", function() require("rice.dock").gitter("blame", "%:#") end, "Who wrote this file")
 map("n", "<leader>gs", snacks("picker.git_status"), "Changed files")
 map({ "n", "x" }, "<leader>go", snacks("gitbrowse"), "Open on GitHub")
 
@@ -123,6 +146,7 @@ map("n", "<leader>uz", snacks("zen"), "Only this file (zen)")
 map("n", "<leader>um", snacks("picker.notifications"), "Past messages")
 map("n", "<leader>ut", "<cmd>packadd nvim.undotree | Undotree<cr>", "Undo tree")
 
+map("n", "<leader>qx", panel("open", "extensions"), "Extensions")
 map("n", "<leader>ql", "<cmd>Lazy<cr>", "Plugins")
 map("n", "<leader>qm", "<cmd>Mason<cr>", "Language tools")
 map("n", "<leader>qq", "<cmd>qall<cr>", "Quit")

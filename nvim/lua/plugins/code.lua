@@ -87,7 +87,7 @@ return {
       local spare = vim.fn.stdpath("data") .. "/mason/packages/astro-language-server/node_modules/typescript/lib"
       config.init_options.typescript.tsdk = own and vim.uv.fs_stat(own .. "/tsserverlibrary.js") and own or spare
     end })
-    vim.lsp.enable(servers)
+    vim.lsp.enable(vim.list_extend(vim.deepcopy(servers), require("rice.chosen").read().servers)) -- and those from the extensions panel
 
     vim.api.nvim_create_autocmd("LspAttach", { callback = function(ev)
       local map = function(key, to, desc, mode) vim.keymap.set(mode or "n", key, to, { buffer = ev.buf, desc = desc }) end
@@ -144,10 +144,10 @@ return {
   } },
 
   { "folke/trouble.nvim", cmd = "Trouble", opts = { focus = true, win = { size = 0.3 } }, keys = {
-    { "<leader>pp", "<cmd>Trouble diagnostics toggle<cr>", desc = "In the project" },
+    { "<leader>pp", function() require("rice.dock").toggle("problems") end, desc = "In the project" },
     { "<leader>pf", "<cmd>Trouble diagnostics toggle filter.buf=0<cr>", desc = "In this file" },
     { "<leader>pt", function() require("snacks").picker.grep({ search = "\\b(TODO|FIXME|HACK|NOTE)\\b", live = false }) end, desc = "TODO notes" },
     { "<leader>pq", "<cmd>Trouble qflist toggle<cr>", desc = "Quickfix list" },
-    { "<leader>cs", "<cmd>Trouble symbols toggle focus=false win.position=right win.size=0.25<cr>", desc = "Outline of this file" },
+    { "<leader>cs", function() require("rice.dock").toggle("outline") end, desc = "Outline of this file" },
   } },
 }

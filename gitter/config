@@ -1,0 +1,3 @@
+# gitter: git in the terminal. `gitter --config` explains the settings
+theme = bluehour
+icons = nerd

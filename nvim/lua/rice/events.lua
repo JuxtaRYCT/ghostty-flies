@@ -30,12 +30,28 @@ on("FileType", { pattern = { "python", "rust", "kotlin", "java", "swift", "c", "
 on("FileType", { pattern = { "markdown", "text", "gitcommit" }, callback = function() vim.wo[0][0].wrap = true end })
 
 -- q closes helper windows
-on("FileType", { pattern = { "help", "qf", "checkhealth", "man", "lspinfo", "dap-view", "nvim-undotree", "neotest-output", "neotest-summary", "neotest-output-panel", "grug-far" }, callback = function(ev)
+on("FileType", { pattern = { "help", "qf", "checkhealth", "man", "lspinfo", "nvim-undotree", "neotest-output" }, callback = function(ev)
   vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = ev.buf, silent = true, nowait = true })
 end })
 
--- Splits keep their share when the window changes size
-on("VimResized", { callback = function() vim.cmd("tabdo wincmd =") end })
+-- The first real file brings the tool panels. Not for commit messages, and not when comparing files.
+local function begin()
+  local buf, kind = vim.api.nvim_get_current_buf(), vim.bo.filetype
+  if vim.g.rice_begun or vim.bo[buf].buftype ~= "" or vim.api.nvim_buf_get_name(buf) == "" or vim.wo.diff or vim.o.columns < 60 then return end
+  if kind == "gitcommit" or kind == "gitrebase" or vim.api.nvim_win_get_config(0).relative ~= "" then return end
+  vim.g.rice_begun = true
+  require("rice.dock").start()
+end
+on("VimEnter", { callback = begin })
+on({ "BufReadPost", "BufNewFile", "BufWinEnter" }, { callback = function() if vim.v.vim_did_enter == 1 and not vim.g.rice_begun then vim.schedule(begin) end end })
+
+on("FileType", { pattern = { "dap-view", "dap-repl", "neotest-summary", "neotest-output-panel", "grug-far", "trouble" }, callback = function(ev)
+  vim.keymap.set("n", "q", function()
+    local panels = require("rice.dock")
+    local name = panels.focused()
+    if name then panels.hide(name) else vim.cmd.close() end
+  end, { buffer = ev.buf, silent = true, nowait = true })
+end })
 
 -- The mouse preview is needed only after the start
 on("UIEnter", { once = true, callback = function() vim.schedule(function() require("rice.hover") end) end })

@@ -228,12 +228,42 @@ feed. It needs no account or key, but it is not an official service, so it could
 
 ## Neovim
 
-`v` opens Neovim in the same look, set up as a full code editor.
+`v` opens Neovim in the same look, set up as a full code editor with panels around the code.
 
+![Files on the left, code, and gitter below](docs/ide.jpg)
 ![The start screen and a TypeScript file in Neovim, over the dimmed scenery](docs/nvim.jpg)
 
 The scenery stays, at half its brightness while you are in Neovim; `space u b` switches to a solid background.
-Without a file, the logo plays once over your recent files and projects.
+Without a file, the logo plays once over your recent files and projects. The panels come with the first file.
+
+### Panels
+
+Two strips of icons stand beside the code. A click opens a panel, another click closes it, and one on
+each side can be open at the same time. Rest on an icon to see its name and key.
+
+| Panel | Where | Keys | What is in it |
+|---|---|---|---|
+| Files | left | `cmd+b` | The file tree; right-click for new, rename, move, trash |
+| Changes | left | `cmd+shift+g` | What you changed: stage and commit, with gitter |
+| Find and replace | left | `space r r` | In the whole project |
+| Extensions | left | `cmd+shift+x` | Plugins, language tools, and a store |
+| Outline | right | `space c s` | Functions and types of the file |
+| Claude Code | right | `cmd+l` | Sees the open file and your selection |
+| Terminal | below | `cmd+j` | As many shells as you like |
+| Problems | below | `space o p` | Errors and warnings of the project |
+| Run | below | `cmd+r` | Runs the project or the file; the triangle at the top right does too |
+| Tests, Debug | below | | Open by themselves when a test fails or the debugger stops |
+| Gitter | below | `space g g` | All branches, history as a graph, blame, undo |
+
+`ctrl+h`, `ctrl+j`, `ctrl+k` and `ctrl+l` move between code and panels, and `space o` lists all panels.
+In windows under 100 columns only the strips are shown at first.
+
+**Extensions** has three pages. *Installed* switches plugins on and off and updates them. *Languages* installs
+and removes language tools. *Store* searches several thousand Neovim plugins and shows who wrote one, how
+many use it and when it last changed. Nothing is installed before you confirm it, because plugins can do
+everything you can do. Your choices are kept in `nvim/extensions.json`.
+
+### Keys
 
 The usual Mac shortcuts work next to the Vim keys:
 
@@ -242,7 +272,8 @@ The usual Mac shortcuts work next to the Vim keys:
 | `cmd+p` | Open a file |
 | `cmd+shift+f` | Search in all files |
 | `cmd+shift+o` | Go to a function or type in this file |
-| `cmd+b`, `cmd+j`, `cmd+l` | Show or hide the file tree, a terminal, Claude Code |
+| `cmd+b`, `cmd+j`, `cmd+l` | Show or hide the files, the terminal, Claude Code |
+| `cmd+r`, `cmd+shift+g`, `cmd+shift+x` | Run, changes, extensions |
 | `cmd+s`, `cmd+z`, `cmd+shift+z` | Save, undo, redo |
 | `cmd+f`, `cmd+/`, `cmd+.` | Find, comment, quick fix |
 | `cmd+c`, `cmd+x`, `cmd+left`, `cmd+right` | Copy, cut, start and end of the line |
@@ -255,14 +286,15 @@ Everything else is behind `space`: press it and wait a moment, and a menu shows 
 | `s` and two letters | Jump there |
 | `gd`, `grr`, `K` | Definition, where it is used, what it is |
 | `space c r`, `space c a` | Rename everywhere, quick fix |
-| `space g g`, `space g d` | Git window (lazygit), review all changes side by side |
+| `space g g`, `space g d` | Branches and history (gitter), review all changes side by side |
+| `space g f`, `space g B` | This file through time, who wrote each line |
 | `space r r` | Search and replace in the whole project |
 | `space t t`, `space t s` | Run this test, list of tests |
 | `F9`, `F5`, `F10`, `F11` | Debugger: stop here, start, next line, go inside |
 | `space ?` | Search all keys |
 
 - **Mouse:** rest on a word to see its type or its problem. Click file pills, the ribbon and the path above the code.
-- **Claude Code:** `cmd+l` opens it in a split beside the code. It sees the open file and your selection, and nothing is sent until
+- **Claude Code:** `cmd+l` opens it in the right panel. It ends with Neovim; `space a c` continues the last conversation. It sees the open file and your selection, and nothing is sent until
   you ask something. `space a s` gives it the selection. Its edits open side by side: `space a y` accepts, `space a n` rejects.
 - **Languages:** TypeScript, React, Astro, Tailwind, Rust, Go, Python, Kotlin, Lua, shell, HTML, CSS, JSON, YAML, TOML, Docker and Markdown.
 - **Formatting:** saving formats Go and Rust always, and other languages only in projects that have settings for Prettier, Biome, Ruff or StyLua.
@@ -332,17 +364,18 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
    git clone https://github.com/JuxtaRYCT/dotflies.git ~/dotfiles
    ```
 
-3. Link the settings. Move your own folders with these names out of `~/.config` first.
+3. The panels Changes and Gitter need gitter, a separate tool of mine that is not published yet. Without it they say so, and `space g z` opens lazygit.
+4. Link the settings. Move your own folders with these names out of `~/.config` first.
 
    ```sh
    mkdir -p ~/.config
-   for app in ghostty tmux nvim fastfetch btop karabiner; do ln -s ~/dotfiles/$app ~/.config/$app; done
+   for app in ghostty tmux nvim fastfetch btop karabiner gitter; do ln -s ~/dotfiles/$app ~/.config/$app; done
    echo 'source ~/dotfiles/zsh/rice.zsh' >> ~/.zshrc
    ```
 
-4. In the last line of `ghostty/config`, change `/Users/juxtar` to your home folder.
-5. Open Ghostty, run `v` and in it `:Tools`, which installs the language tools. Debugging Go and Rust also needs `sudo DevToolsSecurity -enable` once.
-6. Run `film` to get the film scenes, then press `cmd+shift+s`. The drop-down terminal needs Accessibility permission, which macOS asks for.
+5. In the last line of `ghostty/config`, change `/Users/juxtar` to your home folder.
+6. Open Ghostty, run `v` and in it `:Tools`, which installs the language tools. Debugging Go and Rust also needs `sudo DevToolsSecurity -enable` once.
+7. Run `film` to get the film scenes, then press `cmd+shift+s`. The drop-down terminal needs Accessibility permission, which macOS asks for.
 
 ## Change it or turn it off
 
@@ -379,7 +412,7 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `cricket`, `easy` and helpers |
 | `cricket/` | The cricket scores: loading, layout and the screen (Python, nothing to install) |
 | `src/` | C programs that fill the ribbon, animate the logo and pack films |
-| `karabiner/`, `btop/`, `fastfetch/` | Hotkeys, system monitor and dashboard info |
+| `karabiner/`, `btop/`, `fastfetch/`, `gitter/` | Hotkeys, system monitor, dashboard info and git |
 
 ## Credits
 
