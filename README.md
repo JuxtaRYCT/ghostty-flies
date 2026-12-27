@@ -1,4 +1,4 @@
-# Blue Hour: a riced macOS terminal
+# My Ghostty setup
 
 A blue-black terminal with a pink accent, scenery that moves behind the text, a ribbon that
 shows where you are, and lists you can hover and click. It runs on
