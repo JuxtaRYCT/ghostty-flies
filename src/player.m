@@ -32,7 +32,7 @@ static double date(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv
 
 // ---- What is playing ----
 static NSString *folder; // ~/.cache/rice/music
-static struct { BOOL any, playing; NSString *title, *artist, *album, *bundle, *app, *can; double length, place, at; } song;
+static struct { BOOL any, playing; NSString *title, *artist, *album, *bundle, *app, *can; double length, place, at, speed; } song;
 
 static void read_song(void) {
   NSString *text = [NSString stringWithContentsOfFile:[folder stringByAppendingPathComponent:@"now"] encoding:NSUTF8StringEncoding error:nil];
@@ -43,9 +43,10 @@ static void read_song(void) {
   song.title = l[1]; song.artist = l[2]; song.album = l[3];
   song.length = l[4].doubleValue; song.place = l[5].doubleValue; song.at = l[6].doubleValue;
   song.bundle = l[7]; song.app = l[8]; song.can = l[9];
+  song.speed = l.count > 11 ? l[10].doubleValue : 1; // videos can run faster
 }
 static double place(void) { // seconds into the song
-  double p = song.place + (song.playing ? date() - song.at : 0);
+  double p = song.place + (song.playing ? (date() - song.at) * song.speed : 0);
   return p < 0 ? 0 : song.length > 0 && p > song.length ? song.length : p;
 }
 static BOOL can(NSString *what) { return [song.can containsString:what]; }
@@ -131,7 +132,7 @@ static NSString *plain_title(NSString *t) { // without "(Official Video)", "- Re
     t = [t stringByReplacingOccurrencesOfString:cut withString:@"" options:NSRegularExpressionSearch | NSCaseInsensitiveSearch range:NSMakeRange(0, t.length)];
   return [t stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
 }
-static id fetch(NSString *path, NSDictionary<NSString *, NSString *> *query, NSInteger *status) {
+static id fetch_once(NSString *path, NSDictionary<NSString *, NSString *> *query, NSInteger *status) {
   NSURLComponents *u = [NSURLComponents componentsWithString:[@"https://lrclib.net/api/" stringByAppendingString:path]];
   NSMutableArray *q = [NSMutableArray array];
   for (NSString *k in query) if (query[k].length) [q addObject:[NSURLQueryItem queryItemWithName:k value:query[k]]];
@@ -150,36 +151,136 @@ static id fetch(NSString *path, NSDictionary<NSString *, NSString *> *query, NSI
   *status = code;
   return found;
 }
+static id fetch(NSString *path, NSDictionary<NSString *, NSString *> *query, NSInteger *status) {
+  id found = fetch_once(path, query, status);
+  for (int again = 1; again < 4 && (*status == 429 || *status >= 500); again++) { // busy
+    usleep(again * 700000);
+    found = fetch_once(path, query, status);
+  }
+  return found;
+}
 static BOOL has(NSDictionary *d, NSString *key) { return [d[key] isKindOfClass:NSString.class] && [d[key] length]; }
+
+// Anyone can upload lyrics there, and some have times that somebody made up: a line every
+// 5.2 seconds, past the end of the song. So this collects many versions and takes the one
+// whose times most of the others confirm.
+static NSRegularExpression *stamp(void) {
+  static NSRegularExpression *r;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ r = [NSRegularExpression regularExpressionWithPattern:@"\\[(\\d+):(\\d+(?:[.:]\\d+)?)\\]" options:0 error:nil]; });
+  return r;
+}
+static NSString *bare(NSString *t) { // only letters and digits, to compare
+  t = [t stringByFoldingWithOptions:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch locale:nil];
+  return [[t componentsSeparatedByCharactersInSet:NSCharacterSet.alphanumericCharacterSet.invertedSet] componentsJoinedByString:@""];
+}
+static NSArray<NSArray *> *timed_lines(NSString *text) { // [seconds, words], in order
+  NSMutableArray<NSArray *> *all = [NSMutableArray array];
+  for (NSString *row in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+    NSArray<NSTextCheckingResult *> *found = [stamp() matchesInString:row options:0 range:NSMakeRange(0, row.length)];
+    if (!found.count) continue;
+    NSString *said = [[row substringFromIndex:NSMaxRange(found.lastObject.range)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    said = [said stringByReplacingOccurrencesOfString:@"<\\d+:[\\d.]+>\\s*" withString:@"" options:NSRegularExpressionSearch range:NSMakeRange(0, said.length)];
+    for (NSTextCheckingResult *m in found) {
+      double s = [row substringWithRange:[m rangeAtIndex:1]].doubleValue * 60 + [[row substringWithRange:[m rangeAtIndex:2]] stringByReplacingOccurrencesOfString:@":" withString:@"."].doubleValue;
+      [all addObject:@[@(s), said]];
+    }
+  }
+  [all sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
+  return all;
+}
+static NSArray<NSArray *> *sung_lines(NSDictionary *d) { // the same without empty ones, ready to compare
+  NSMutableArray *all = [NSMutableArray array];
+  for (NSArray *l in timed_lines(d[@"syncedLyrics"])) { NSString *w = bare(l[1]); if (w.length) [all addObject:@[l[0], w]]; }
+  return all;
+}
+static BOOL made_up(NSArray<NSArray *> *l, double length) { // times that can't be right
+  if (l.count < 2) return YES;
+  if (length > 0 && [l.lastObject[0] doubleValue] > length + 1.5) return YES;
+  int even = 0;
+  double first = [l[1][0] doubleValue] - [l[0][0] doubleValue];
+  for (NSUInteger i = 1; i < l.count; i++) even += fabs([l[i][0] doubleValue] - [l[i - 1][0] doubleValue] - first) < .015;
+  return l.count > 6 && even > .8 * (l.count - 1);
+}
+static double confirmed(NSArray<NSArray *> *a, NSArray<NSArray *> *b) { // 1: b has every line of a at the same time
+  double sum = 0;
+  NSUInteger from = 0;
+  for (NSArray *l in a) {
+    double t = [l[0] doubleValue], best = 0;
+    while (from < b.count && [b[from][0] doubleValue] < t - .8) from++;
+    for (NSUInteger i = from; i < b.count && [b[i][0] doubleValue] < t + .8; i++)
+      if ([b[i][1] isEqual:l[1]]) best = fmax(best, 1 - fabs([b[i][0] doubleValue] - t) / .8);
+    sum += best;
+  }
+  return sum / a.count;
+}
+static NSDictionary *best_of(NSArray<NSDictionary *> *found, double length) {
+  NSMutableArray<NSDictionary *> *kept = [NSMutableArray array];
+  NSMutableArray<NSArray *> *sheets = [NSMutableArray array];
+  NSDictionary *plain = nil;
+  for (NSDictionary *d in found) {
+    double off = length > 0 ? fabs([d[@"duration"] isKindOfClass:NSNumber.class] ? [d[@"duration"] doubleValue] - length : 99) : 0;
+    if (off > 12) continue;
+    if (!plain && (has(d, @"plainLyrics") || [d[@"instrumental"] isEqual:@YES])) plain = d;
+    if (off > 6 || !has(d, @"syncedLyrics")) continue;
+    NSArray *l = sung_lines(d);
+    if (made_up(l, length) || [sheets containsObject:l]) continue; // copies don't count twice
+    [kept addObject:d]; [sheets addObject:l];
+  }
+  NSDictionary *best = nil;
+  double most = -1;
+  for (NSUInteger i = 0; i < kept.count; i++) {
+    double votes = 0, off = length > 0 ? fabs([kept[i][@"duration"] doubleValue] - length) : 0;
+    for (NSUInteger j = 0; j < kept.count; j++) if (i != j) votes += confirmed(sheets[i], sheets[j]);
+    votes = (votes + .1) * (off > 3 ? .5 : 1); // other lengths are often other recordings
+    if (votes > most) most = votes, best = kept[i];
+  }
+  if (best || !plain) return best;
+  NSMutableDictionary *words_only = [plain mutableCopy]; // better no times than wrong ones
+  [words_only removeObjectForKey:@"syncedLyrics"];
+  return words_only;
+}
 
 static void look_up(NSString *key, NSString *title, NSString *artist, NSString *album, double length) {
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-    NSInteger code = 0;
-    NSDictionary *best;
-    if (album.length && length > 0) {
-      best = fetch(@"get", @{@"track_name": title, @"artist_name": artist, @"album_name": album, @"duration": [NSString stringWithFormat:@"%.0f", length]}, &code);
-      if (![best isKindOfClass:NSDictionary.class] || !has(best, @"syncedLyrics")) best = nil;
-    }
-    if (!best) { // the closest in length wins, and lyrics with times win over those without
-      NSString *simple = plain_title(title), *by = artist;
-      NSRange dash = [simple rangeOfString:@" - "];
-      if (!album.length && dash.length) { by = [simple substringToIndex:dash.location]; simple = [simple substringFromIndex:NSMaxRange(dash)]; } // "Artist - Song", as videos are called
-      NSArray *all = fetch(@"search", album.length || dash.length ? @{@"track_name": simple, @"artist_name": by} : @{@"q": simple}, &code);
-      double least = 1e9;
-      if ([all isKindOfClass:NSArray.class]) for (NSDictionary *d in all) {
-        if (![d isKindOfClass:NSDictionary.class]) continue;
-        double off = length > 0 ? fabs([d[@"duration"] doubleValue] - length) : 0;
-        if (off > (album.length ? 12 : 40)) continue;
-        if (!has(d, @"syncedLyrics")) off += has(d, @"plainLyrics") ? 100 : 200;
-        if (off < least) least = off, best = d;
+    NSString *simple = plain_title(title), *by = artist;
+    NSRange dash = [simple rangeOfString:@" - "];
+    if (!album.length && dash.length) { by = [simple substringToIndex:dash.location]; simple = [simple substringFromIndex:NSMaxRange(dash)]; } // "Artist - Song", as videos are called
+    BOOL known = album.length || dash.length;
+    // Three questions at once, because each returns 20 versions at most
+    NSArray *questions = @[
+      album.length && length > 0 ? @[@"get", @{@"track_name": title, @"artist_name": artist, @"album_name": album, @"duration": [NSString stringWithFormat:@"%.0f", length]}] : @[],
+      known ? @[@"search", @{@"track_name": simple, @"artist_name": by}] : @[],
+      @[@"search", @{@"q": known ? [NSString stringWithFormat:@"%@ %@", simple, by] : simple}]];
+    NSMutableArray<NSDictionary *> *found = [NSMutableArray array];
+    __block BOOL complete = YES;
+    NSString *who = bare(by), *first = bare([by componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@",&;"]].firstObject);
+    dispatch_apply(questions.count, DISPATCH_APPLY_AUTO, ^(size_t i) {
+      if (![questions[i] count]) return;
+      NSInteger code = 0;
+      id a = fetch(questions[i][0], questions[i][1], &code);
+      @synchronized (found) {
+        if (code != 200 && code != 404) complete = NO;
+        if (i == 0 && [a isKindOfClass:NSDictionary.class]) a = @[a];
+        if ([a isKindOfClass:NSArray.class]) for (NSDictionary *d in a) {
+          if (![d isKindOfClass:NSDictionary.class]) continue;
+          if (i == 2 && known) { // loose search: the same artist, please
+            NSString *theirs = has(d, @"artistName") ? bare(d[@"artistName"]) : @"";
+            if (!theirs.length || !([theirs containsString:first] || [who containsString:theirs])) continue;
+          }
+          [found addObject:d];
+        }
       }
-    }
+    });
+    NSDictionary *best = best_of(found, length);
     NSMutableDictionary *keep = [NSMutableDictionary dictionary];
     for (NSString *k in @[@"syncedLyrics", @"plainLyrics"]) if (has(best, k)) keep[k] = best[k];
     if ([best[@"instrumental"] isEqual:@YES]) keep[@"instrumental"] = @YES;
-    if (!keep.count) keep[@"missing"] = @(code == 200 || code == 404 ? date() : 0); // 0: could not ask
-    if ([keep[@"missing"] doubleValue] > 0 || !keep[@"missing"])
+    if (!keep.count) keep[@"missing"] = @(complete ? date() : 0); // 0: could not ask
+    if (complete) { // half an answer is good enough for now, but not to keep
+      keep[@"checked"] = @2; // chosen by comparing
       [[NSJSONSerialization dataWithJSONObject:keep options:0 error:nil] writeToFile:lyrics_file(key) atomically:YES];
+    }
     keep[@"key"] = key;
     @synchronized (folder) { arrived = keep; }
     struct kevent e; EV_SET(&e, 1, EVFILT_USER, 0, NOTE_TRIGGER, 0, NULL);
@@ -205,23 +306,11 @@ static void take(NSDictionary *d) { // lyrics from the file or from the internet
   free(times); times = NULL;
   shift = [d[@"shift"] doubleValue];
   if (has(d, @"syncedLyrics")) {
-    NSMutableArray<NSArray *> *all = [NSMutableArray array];
-    NSRegularExpression *stamp = [NSRegularExpression regularExpressionWithPattern:@"\\[(\\d+):(\\d+(?:[.:]\\d+)?)\\]" options:0 error:nil];
-    for (NSString *row in [d[@"syncedLyrics"] componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
-      NSArray<NSTextCheckingResult *> *found = [stamp matchesInString:row options:0 range:NSMakeRange(0, row.length)];
-      if (!found.count) continue;
-      NSString *said = [[row substringFromIndex:NSMaxRange(found.lastObject.range)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-      said = [said stringByReplacingOccurrencesOfString:@"<\\d+:[\\d.]+>\\s*" withString:@"" options:NSRegularExpressionSearch range:NSMakeRange(0, said.length)];
-      for (NSTextCheckingResult *m in found) {
-        double s = [row substringWithRange:[m rangeAtIndex:1]].doubleValue * 60 + [[row substringWithRange:[m rangeAtIndex:2]] stringByReplacingOccurrencesOfString:@":" withString:@"."].doubleValue;
-        [all addObject:@[@(s), said.length ? said : @"·"]];
-      }
-    }
-    [all sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
+    NSArray<NSArray *> *all = timed_lines(d[@"syncedLyrics"]);
     if (all.count) {
       times = malloc(all.count * sizeof *times);
       NSMutableArray *l = [NSMutableArray array];
-      for (NSUInteger i = 0; i < all.count; i++) { times[i] = [all[i][0] doubleValue]; [l addObject:all[i][1]]; }
+      for (NSUInteger i = 0; i < all.count; i++) { times[i] = [all[i][0] doubleValue]; [l addObject:[all[i][1] length] ? all[i][1] : @"·"]; }
       lines = l; words = TIMED; forget_letters();
       return;
     }
@@ -243,7 +332,7 @@ static void find_lyrics(BOOL asked) {
   NSData *saved = [NSData dataWithContentsOfFile:file];
   NSDictionary *d = saved ? [NSJSONSerialization JSONObjectWithData:saved options:0 error:nil] : nil;
   double missing = [d isKindOfClass:NSDictionary.class] ? [d[@"missing"] doubleValue] : 0;
-  if ([d isKindOfClass:NSDictionary.class] && (!missing || (!asked && date() - missing < 86400 * 3))) { take(d); return; }
+  if ([d isKindOfClass:NSDictionary.class] && [d[@"checked"] intValue] == 2 && (!missing || (!asked && date() - missing < 86400 * 3))) { take(d); return; }
   free(times); times = NULL; shift = 0;
   words = asked || is_music() ? LOOKING : NOT_ASKED;
   show_title();
@@ -857,7 +946,7 @@ static void new_song(void) { // or other lyrics
 }
 static BOOL follow(double t) { // the lyrics; tells whether the line changed
   if (words != TIMED) { if (sung != 0) { sung = 0; lit_at = t; return YES; } return NO; }
-  int i = line_at(place() + .12); // the light needs a moment to run through
+  int i = line_at(place() + .25); // the light needs a moment to run through
   BOOL changed = i != sung;
   if (changed) { before = sung; sung = i; lit_at = t; if (before >= -1 && !easy) { waves[wave++ % 3] = t; } }
   if (t > browsing) glide_to(fmaxf(0, i), t);

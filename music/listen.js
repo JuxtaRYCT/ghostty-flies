@@ -1,6 +1,6 @@
 // Writes down what the Mac is playing, whichever app or website plays it. The ribbon,
 // the dashboard and "music" read that file (~/.cache/rice/music/now), one value per line:
-// state, title, artist, album, length, position, when that was, app id, app name, controls.
+// state, title, artist, album, length, position, when that was, app id, app name, controls, speed.
 //
 // macOS tells only its own programs what is playing. This runs in osascript, which is
 // one, and sleeps until something changes. "player listen" starts it (src/player.m).
@@ -29,6 +29,7 @@ function look() {
     client ? line(client.bundleIdentifier) : '', client ? line(client.displayName) : '',
     // like "NextTrack SetShuffleMode=1": what the app can do, and which mode it is in
     [...commands.matchAll(/MRCommandInfo: \w+, (\w+), enabled = 1, options = (?:\{[^}]*(?:Shuffle|Repeat)Mode = (\d))?/g)].map(m => m[1] + (m[2] ? '=' + m[2] : '')).join(' '),
+    nothing(get('PlaybackRate')) ? 1 : number('PlaybackRate'),
   ].join('\n') + '\n';
 }
 

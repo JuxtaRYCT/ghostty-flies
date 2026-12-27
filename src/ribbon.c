@@ -92,7 +92,7 @@ static void cricket(void) {
 // of the title that has played has a brighter background.
 static void music(void) {
   const char *home = getenv("HOME");
-  char path[1024], line[10][1024] = {{0}};
+  char path[1024], line[11][1024] = {{0}};
   if (!home) return;
   snprintf(path, sizeof path, "%s/.cache/rice/music/asked", home); // the listener ends when nobody asks any more
   int fd = open(path, O_CREAT | O_WRONLY | O_CLOEXEC, 0600);
@@ -104,7 +104,7 @@ static void music(void) {
   snprintf(path, sizeof path, "%s/.cache/rice/music/now", home);
   FILE *f = alone ? NULL : fopen(path, "r"); // without a listener it may be old
   int lines = 0;
-  while (f && lines < 10 && fgets(line[lines], sizeof line[0], f)) line[lines][strcspn(line[lines], "\n")] = 0, lines++;
+  while (f && lines < 11 && fgets(line[lines], sizeof line[0], f)) line[lines][strcspn(line[lines], "\n")] = 0, lines++;
   if (f) fclose(f);
   if (alone) {
     snprintf(path, sizeof path, "%s/.cache/rice/player", home);
@@ -114,7 +114,7 @@ static void music(void) {
   struct timeval now;
   gettimeofday(&now, NULL);
   int playing = !strcmp(line[0], "playing");
-  double length = atof(line[4]), since = now.tv_sec - atof(line[6]), place = atof(line[5]) + (playing ? since : 0);
+  double length = atof(line[4]), since = now.tv_sec - atof(line[6]), place = atof(line[5]) + (playing ? since * (lines > 10 ? atof(line[10]) : 1) : 0);
   if (!playing && since > 600) return; // paused and forgotten
 
   // Websites choose their titles, so nothing in them may mean something to tmux

@@ -231,6 +231,8 @@ The dots follow the time and the lyrics, not the sound itself.
 **Lyrics** come from [lrclib.net](https://lrclib.net), a free service without an account. It receives the
 title, artist, album and length of each song you play while the view or the panel is open. For videos nothing is sent until you press
 `l`. Lyrics are kept in `~/.cache/rice/music`, so each song is asked for once.
+Anyone can upload lyrics there, and some have made-up times. So up to 41 versions are compared, and the one whose times most
+others confirm is used. If it is still a little off, shift it with `[` and `]`.
 
 macOS has no official way to read what is playing, so this uses the private one that fastfetch uses too. An update of
 macOS could break it. A small helper (about 30 MB) waits for macOS to report a change and uses no
