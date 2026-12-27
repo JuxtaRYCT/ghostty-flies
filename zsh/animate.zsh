@@ -42,20 +42,36 @@ _rice_gpu() {
 }
 _rice_signal() { printf '\e]12;#ff%02x%02x\a' $1 $2 > $TTY } # animation, cursor row
 
-# cmd+K: the prompt glides to the top, wiping what's above it, then history clears.
+# Sets REPLY to what moves the screen up by $1 rows, with the cursor on its text.
+# New lines at the very bottom do it, because every terminal then keeps the rows
+# that leave at the top in its scrollback.
+_rice_lift() {
+  REPLY=
+  (( $1 > 0 )) && REPLY=$'\e7\e['"$LINES;1H${(pl:$1::\n:)}"$'\e8\e['"$1A"
+}
+
+_rice_below() { (( $1 <= LINES )) && print -rn -- $'\e7\e['"$1;1H"$'\e[J\e8' > $TTY } # empties row $1 and below
+
+# cmd+K: the prompt glides to the top. What was above it is still there: scroll up.
 _rice_glide() {
   emulate -L zsh
   (( $+functions[_hover_stop] )) && _hover_stop
-  if _rice_still || ! _scr_layout; then
-    print -rn -- $'\e[3J' > $TTY; zle clear-screen; return
-  fi
+  _scr_layout || { zle clear-screen; return }
+  local REPLY
   local -i dist=$(( _scr_arrow - _scr_above - 1 ))
+  if _rice_still; then
+    _rice_lift $dist
+    print -rn -- "$REPLY" > $TTY
+    _rice_below $(( _scr_below - (dist > 0 ? dist : 0) ))
+    return
+  fi
   if (( dist > 0 && _scr_above == 2 && _scr_row == _scr_arrow && _scr_row < 255 )) && _rice_gpu; then
     {
       _rice_signal 72 $_scr_row
       zselect -t $_rice_glide_time
     } always {
-      print -rn -- $'\e[?2026h\e['"${dist}S"$'\e['"${dist}A"$'\e[3J\e]112\a\e[?2026l' > $TTY
+      _rice_lift $dist
+      print -rn -- $'\e[?2026h'"$REPLY"$'\e]112\a\e[?2026l' > $TTY
     }
   else
     _rice_glide_text $dist
@@ -65,7 +81,7 @@ _rice_glide() {
 _rice_glide_text() { # rows to move
   emulate -L zsh
   local -i dist=$1 frames i pos=0 to step k r fade below=$_scr_below
-  local -F left; local out
+  local -F left; local out REPLY
   (( dist < 0 )) && dist=0
   frames=$(( 9 + (dist < 32 ? dist / 4 : 8) ))
   _glow_build
@@ -74,9 +90,8 @@ _rice_glide_text() { # rows to move
     left=$(( 1.0 - 1.0 * i / frames ))
     to=$(( dist - dist * left * left * left )); (( i == frames )) && to=$dist
     step=$(( to - pos )) pos=$to
-    out=$'\e[?2026h'
-    (( step > 0 )) && out+=$'\e['"${step}S"$'\e['"${step}A"
-    out+=$'\e7'
+    _rice_lift $step
+    out=$'\e[?2026h'"$REPLY"$'\e7'
     fade=$(( 5.0 * i * i / (frames * frames) ))
     for k in {1..4}; do
       r=$(( below - pos + k - 1 ))
@@ -85,9 +100,8 @@ _rice_glide_text() { # rows to move
     print -rn -- "$out"$'\e8\e[?2026l' > $TTY
     zselect -t 1
   done
-  r=$(( below - pos ))
-  out=; (( r <= LINES )) && out=$'\e7\e['"$r;1H"$'\e[J\e8'
-  print -rn -- "$out"$'\e[3J\e[?25h' > $TTY
+  _rice_below $(( below - pos ))
+  print -rn -- $'\e[?25h' > $TTY
 }
 zle -N _rice_glide
 for _rice_map in emacs viins vicmd; do
@@ -138,7 +152,7 @@ _rice_wipe_text() {
 
 _rice_wipe() {
   emulate -L zsh
-  local saved REPLY=0
+  local saved rows= blank= REPLY=0; local -i i
   saved=$(stty -g < $TTY 2>/dev/null) || { command clear; return; }
   {
     if _rice_gpu; then
@@ -151,10 +165,14 @@ _rice_wipe() {
       _rice_signal 64 $REPLY
       zselect -t $_rice_wipe_time
     else
+      # This version paints over the text, so put it back for the history before clearing.
+      # Row by row, because tmux would keep the painted screen too if it was emptied at once.
+      [[ -n $TMUX ]] && rows=$(tmux capture-pane -p -e -t "$TMUX_PANE" 2>/dev/null)
+      for (( i = LINES; i && $#rows; i-- )); do blank+=$'\e['"$i;1H"$'\e[2K'; done
       _rice_wipe_text
     fi
   } always {
-    print -rn -- $'\e[?2026h'"$(command clear)"$'\e]112\a\e[?2026l' > $TTY
+    print -rn -- $'\e[?2026h\e[0m'"$blank"$'\e[H'"$rows"$'\e[0m'"$(command clear)"$'\e]112\a\e[?2026l' > $TTY
     stty $saved < $TTY
   }
 }

@@ -64,11 +64,7 @@ vec4 glide(vec2 p, float progress, float cell, float top, vec4 blank) {
     float blockTop = iCurrentCursor.y - 2.0 * cell;   // the folder line above the arrow
     float distanceUp = blockTop - (top + cell);       // it lands on the second row
     float shift = distanceUp * easeInOut(progress);
-    float edge = blockTop - shift;
-    float lead = cell * (0.35 + 1.0 * smoothstep(0.55, 1.0, progress));
     vec4 back = behind(p, blank);
-    if (p.y < edge) return mix(screenAt(p), back, smoothstep(-cell * 0.6, 0.0, p.y - (edge - lead)));
-
     vec2 from = vec2(p.x, p.y + shift);
     if (from.y >= iResolution.y) return back;
     vec4 text = screenAt(from); // the text moves, a picture behind it stays

@@ -55,9 +55,8 @@ vec4 glideLight(vec4 color, vec2 p, float progress, float cell, float top) {
     float edge = blockTop - (blockTop - (top + cell)) * easeInOut(progress);
     float speed = sin(3.14159 * clamp(progress, 0.0, 1.0));
 
-    // The line leads the prompt, then runs ahead at the end to sweep the last row.
-    float lead = cell * (0.35 + 1.0 * smoothstep(0.55, 1.0, progress));
-    float d = p.y - (edge - lead);                    // above 0: under the line
+    // The line rides in the empty row between the old text and the prompt.
+    float d = p.y - (edge - cell * 0.5);              // above 0: under the line
     vec3 across = glowColor(p.x / iResolution.x);
     float under = p.y - (edge + 2.0 * cell);
     color = addLight(color, across, smoothstep(0.0, cell * 2.5, under) * 0.26 * exp(-max(under, 0.0) / (iResolution.y * 0.09)) * speed);

@@ -22,7 +22,7 @@ plugin manager, so the shell starts in about 30 ms.
 | `cmd+shift+space` | Drop-down terminal, from any app |
 | `cmd+shift+s` | Pick the scenery |
 | right option + `k` | Cricket scores in the drop-down terminal, from any app |
-| `cmd+K` | Glide the prompt to the top and clear everything above it, history included |
+| `cmd+K` | Glide the prompt to the top. Scroll up to see what was above it |
 | `ctrl+h` `j` `k` `l` | Move between splits |
 | `ctrl+r` | Search command history |
 | `ctrl+t` | Find a file, with a preview |
@@ -149,7 +149,9 @@ Each command gets what it can use: `cd` lists only folders, `git add` only chang
 ## Clearing
 
 - **`clear`:** the cursor grows into a glowing line that wipes the screen in a third of a second.
-- **`cmd+K`:** the prompt glides to the top and wipes what is above it.
+- **`cmd+K`:** the prompt glides to the top and pushes everything above it out of view.
+
+Nothing is deleted: scroll up to see it again, up to 50,000 lines back.
 
 The graphics card draws both. Inside splits, a simpler text version runs instead.
 
