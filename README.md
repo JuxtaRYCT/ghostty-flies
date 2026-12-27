@@ -93,7 +93,7 @@ Old prints, paintings and space photographs with gentle motion.
 
 ## Look
 
-- **Blue Hour theme:** blue-black background, cool text, pink accent, no orange. tmux, fzf, bat and btop follow the same colors.
+- **Blue Hour theme:** blue-black background, cool text, pink accent. tmux, fzf, bat and btop follow the same colors.
 - **Glass window:** 80% opaque with macOS glass behind it. Films and pictures use an ordinary blur instead, because Ghostty can't show pictures behind glass.
 - **Soft glow** around bright text.
 - **Thin pink cursor** that leaves a short trail when it jumps.

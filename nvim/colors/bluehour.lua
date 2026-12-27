@@ -1,4 +1,4 @@
--- Blue Hour: blue-black, cool text, pink accent, no orange. Same colors as
+-- Blue Hour: blue-black, cool text, pink accent. Same colors as
 -- ghostty/themes/bluehour. The background stays see-through, so scenery and glass
 -- show behind the code; space u b makes it solid.
 vim.cmd("highlight clear")
