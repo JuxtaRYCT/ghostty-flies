@@ -5,7 +5,7 @@ local test = function(run) return function() run(require("neotest")) end end
 return {
   { "mfussenegger/nvim-dap", dependencies = {
     "mason-org/mason.nvim",
-    { "igorlfs/nvim-dap-view", opts = { auto_toggle = false, winbar = { show = false, controls = { enabled = false }, default_section = "scopes", sections = { "scopes", "watches", "breakpoints", "threads", "exceptions", "repl", "console" } }, windows = { size = 0.32 }, virtual_text = { enabled = true } } },
+    { "igorlfs/nvim-dap-view", opts = { auto_toggle = false, winbar = { show = false, controls = { enabled = false }, default_section = "scopes", sections = { "scopes", "watches", "breakpoints", "threads", "exceptions", "repl", "console" } }, windows = { size = function() return require("rice.panels").height() end }, virtual_text = { enabled = true } } },
     { "leoluz/nvim-dap-go", opts = {} },
     { "mfussenegger/nvim-dap-python", config = function() require("dap-python").setup("debugpy-adapter") end },
   }, keys = {
@@ -52,9 +52,13 @@ return {
     { "<leader>tq", test(function(t) t.run.stop() end), desc = "Stop" },
   }, config = function()
     require("rice.dock")
-    local mine = function() return vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), true, { split = "below", win = -1, height = 12 }) end -- panels.lua moves it
+    local mine = function(i) return function() -- the panel has them ready; otherwise panels.lua moves a new one
+      local win = (RiceTestWindows or {})[i]
+      if win and vim.api.nvim_win_is_valid(win) then return win end
+      return vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), true, { split = "below", win = -1, height = 12 })
+    end end
     require("neotest").setup({
-      summary = { open = mine, animated = false }, output_panel = { open = mine },
+      summary = { open = mine(1), animated = false }, output_panel = { open = mine(2) },
       consumers = { rice = function(client) -- a failed test brings the tests panel
         client.listeners.results = function(_, results, partial)
           if partial then return end

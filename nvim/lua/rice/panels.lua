@@ -15,6 +15,7 @@ local SPLIT = { left = "left", right = "right", bottom = "below" }
 local strips = {} -- left and right: { win, buf, rows = { [line] = panel name } }
 local home, code -- the tab page with the panels, and the code window used last
 local size, leaving = {}, {} -- sizes changed by hand, and panels to close when the next one is there
+local set_to = {} -- the size arrange() gave each panel, to notice when you drag one
 local over -- icon under the mouse: { side, name }
 local tip -- its name, in a small window
 local moving = false -- while windows are rearranged
@@ -175,10 +176,13 @@ end
 -- ---- Arranging ----
 -- Plugins open their windows wherever they like. Moving each one to the outer edge, in
 -- a fixed order, always ends in the picture at the top of this file.
+function M.height() -- of the panel below, whichever it is, so that switching moves nothing
+  return math.max(6, math.min(size.bottom or math.floor(vim.o.lines * 0.36), vim.o.lines - 8))
+end
 local function wanted_size(name)
   local p = M.all[name]
+  if p.side == "bottom" then return M.height() end
   local want = size[name] or (type(p.size) == "function" and p.size()) or p.size
-  if p.side == "bottom" then return math.max(6, math.min(want, vim.o.lines - 8)) end
   return math.max(20, math.min(want, vim.o.columns - 2 * STRIP - 40))
 end
 local function in_place(groups)
@@ -194,6 +198,52 @@ local function in_place(groups)
   if b[1] and (select(2, box(b[1])) ~= first or select(3, box(b[1])) ~= low or select(4, box(b[#b])) ~= last) then return false end
   for i = 2, #b do if box(b[i]) ~= box(b[1]) then return false end end
   return true
+end
+
+-- Changes windows without moving the code: Neovim shows only the end result. If one panel
+-- takes the place of another, the code keeps its size and its lines.
+local steady_now = false
+local function steady(run, swap)
+  if steady_now then return run() end
+  local views, equal = {}, vim.o.equalalways
+  for _, win in ipairs(code_windows()) do
+    views[win] = { height = api.nvim_win_get_height(win), width = api.nvim_win_get_width(win), at = api.nvim_win_call(win, fn.winsaveview) }
+  end
+  steady_now, vim.o.equalalways = true, false
+  local ok, err = pcall(run)
+  steady_now, vim.o.equalalways = false, equal
+  if swap then
+    for _, win in ipairs(code_windows()) do -- from left to right
+      local v = views[win]
+      if v and api.nvim_win_get_height(win) ~= v.height then api.nvim_win_set_height(win, v.height) end
+      if v and api.nvim_win_get_width(win) ~= v.width then api.nvim_win_set_width(win, v.width) end
+    end
+  end
+  for win, v in pairs(views) do
+    if valid(win) then
+      if api.nvim_win_get_height(win) == v.height and api.nvim_win_get_width(win) == v.width then api.nvim_win_call(win, function() fn.winrestview(v.at) end) end
+    end
+  end
+  if not ok then error(err, 0) end
+end
+
+-- Where a new window goes: into the place of the panel that leaves, if there is one
+local empty
+local function place(name)
+  local side = M.all[name].side
+  local there = M.windows(name)
+  if #there == 0 and leaving[side] then there = M.windows(leaving[side]) end
+  if #there == 0 then return { split = SPLIT[side], win = -1, [side == "bottom" and "height" or "width"] = wanted_size(name) } end
+  quiet(function() -- a program in there would draw itself again for the smaller window
+    for _, win in ipairs(there) do
+      if vim.bo[api.nvim_win_get_buf(win)].buftype == "terminal" and M.of(win) ~= name then
+        if not empty or not api.nvim_buf_is_valid(empty) then empty = api.nvim_create_buf(false, true) end
+        vim.wo[win].winfixbuf = false
+        api.nvim_win_set_buf(win, empty)
+      end
+    end
+  end)
+  return { split = side == "bottom" and "right" or "below", win = there[#there] }
 end
 
 function M.arrange()
@@ -241,7 +291,13 @@ function M.arrange()
       end
       if name then M.all[name].was_open = #wins > 0 end
       if wins[1] then
-        if side == "bottom" then api.nvim_win_set_height(wins[1], wanted_size(name)) else api.nvim_win_set_width(wins[1], wanted_size(name)) end
+        if side == "bottom" then
+          api.nvim_win_set_height(wins[1], wanted_size(name))
+          set_to[side] = api.nvim_win_get_height(wins[1])
+        else
+          api.nvim_win_set_width(wins[1], wanted_size(name))
+          set_to[side] = api.nvim_win_get_width(wins[1])
+        end
         if M.all[name].arranged then M.all[name].arranged(wins) end
       end
     end
@@ -254,14 +310,57 @@ end
 
 -- A window for panels that draw themselves
 function M.window(name, buf, focus)
-  local p = M.all[name]
-  moving = true
-  local ok, win = pcall(api.nvim_open_win, buf, focus or false, { split = SPLIT[p.side], win = -1, [p.side == "bottom" and "height" or "width"] = wanted_size(name) })
-  moving = false
-  if not ok then error(win, 0) end
-  vim.w[win].rice_panel = name
-  options(win, { cursorline = true })
+  local win
+  steady(function()
+    local blank = api.nvim_create_buf(false, true)
+    vim.bo[blank].bufhidden = "wipe"
+    moving = true
+    local ok, result = pcall(function() return api.nvim_open_win(blank, focus or false, place(name)) end)
+    moving = false
+    if not ok then error(result, 0) end
+    win = result
+    vim.w[win].rice_panel = name
+    M.arrange()
+    M.put(name, win, buf) -- only now, so that a program in it sees one size and draws once
+  end, leaving[M.all[name].side] ~= nil)
   return win
+end
+function M.put(name, win, buf) -- buffers bring their own window options along
+  vim.wo[win].winfixbuf = false
+  api.nvim_win_set_buf(win, buf)
+  options(win, { cursorline = true, winfixheight = M.all[name].side == "bottom", winfixwidth = M.all[name].side ~= "bottom",
+    winbar = ("%%!v:lua.require'rice.panels'.bar('%s',1)"):format(name) })
+end
+
+-- Trouble opens its windows later and tells nobody. This puts them in place in the same moment.
+function M.adopt(name, view)
+  if not view or view.rice then return end
+  view.rice = true
+  local window = view.win
+  local open = window.open
+  window.open = function(self)
+    if self:valid() then return self end
+    local side = M.all[name].side
+    if not M.here() or M.shown[side] ~= name then -- another panel was faster
+      vim.schedule(function() if M.shown[side] ~= name then self:close() end end)
+      return open(self)
+    end
+    steady(function()
+      local at = place(name)
+      local inside = at.win ~= -1
+      local o = self.opts
+      o.relative, o.win, o.size = inside and "win" or "editor", inside and at.win or 0, inside and 0.5 or wanted_size(name)
+      o.position = inside and (side == "bottom" and "right" or "bottom") or side
+      open(self)
+      M.arrange()
+      -- Trouble's own click would hide clicks on the strips from us
+      vim.keymap.set("n", "<LeftMouse>", function()
+        view.clicked:start(100, 0, function() end)
+        return M.click("<LeftMouse>")
+      end, { buffer = self.buf, expr = true })
+    end, leaving[side] ~= nil)
+    return self
+  end
 end
 
 -- ---- Opening and closing ----
@@ -284,8 +383,10 @@ function M.open(name, focus)
   leaving[p.side] = M.shown[p.side] ~= name and M.shown[p.side] or nil
   M.shown[p.side], M.last[p.side] = name, name
   p.was_open = false
-  p.open(focus)
-  M.arrange()
+  steady(function()
+    p.open(focus)
+    if #M.windows(name) > 0 then M.arrange() end
+  end, leaving[p.side] ~= nil)
   if #M.windows(name) == 0 then -- some appear a moment later; arrange() runs again when they do
     vim.defer_fn(function()
       if leaving[p.side] then local old = leaving[p.side]; leaving[p.side] = nil; M.close(old) end
@@ -337,12 +438,11 @@ function M.only_code()
 end
 
 -- The panel below, almost as high as the window, and small again
-local small_size = {}
+local small
 function M.bigger(name)
   name = type(name) == "string" and name or M.shown.bottom or M.last.bottom
   if M.shown.bottom ~= name then M.open(name) end
-  if small_size[name] then size[name], small_size[name] = small_size[name], nil
-  else small_size[name], size[name] = wanted_size(name), vim.o.lines - 8 end
+  if small then size.bottom, small = small, nil else small, size.bottom = M.height(), vim.o.lines - 8 end
   M.arrange()
 end
 
@@ -390,7 +490,7 @@ function M.bar(name, part)
     for i, a in ipairs(p.actions or {}) do
       if not a.when or a.when() then out[#out + 1] = act(p, i, "%#" .. (a.color or "RicePanelButton") .. "# " .. a.icon .. " ") end
     end
-    if p.side == "bottom" then out[#out + 1] = act(p, 97, "%#RicePanelButton# " .. (small_size[name] and "\u{f0140}" or "\u{f0143}") .. " ") end
+    if p.side == "bottom" then out[#out + 1] = act(p, 97, "%#RicePanelButton# " .. (small and "\u{f0140}" or "\u{f0143}") .. " ") end
     out[#out + 1] = act(p, 99, "%#RicePanelButton# \u{f0156} ")
   end
   return table.concat(out)
@@ -426,16 +526,17 @@ function M.hover(at) -- true if the mouse is on a strip
   end
   return side ~= nil and side ~= false
 end
+function M.click(key) -- returns what Neovim should do with it
+  if not M.active() then return key end
+  local at = fn.getmousepos()
+  if key == "<RightMouse>" and M.all.files.menu(at) then return "" end
+  if not M.is_strip(at.winid) then return key end
+  local name = hit(at)
+  if name and (key == "<LeftMouse>" or key == "<2-LeftMouse>") then vim.schedule(function() M.press(name) end) end
+  return ""
+end
 for _, key in ipairs({ "<LeftMouse>", "<2-LeftMouse>", "<3-LeftMouse>", "<LeftDrag>", "<LeftRelease>", "<RightMouse>", "<MiddleMouse>" }) do
-  vim.keymap.set({ "n", "x", "i", "t" }, key, function()
-    if not M.active() then return key end
-    local at = fn.getmousepos()
-    if key == "<RightMouse>" and M.all.files.menu(at) then return "" end
-    if not M.is_strip(at.winid) then return key end
-    local name = hit(at)
-    if name and (key == "<LeftMouse>" or key == "<2-LeftMouse>") then vim.schedule(function() M.press(name) end) end
-    return ""
-  end, { expr = true, desc = "Click" })
+  vim.keymap.set({ "n", "x", "i", "t" }, key, function() return M.click(key) end, { expr = true, desc = "Click" })
 end
 
 -- ---- Moving between windows with ctrl + h j k l; false at the edge ----
@@ -524,7 +625,9 @@ on("WinResized", function()
   for _, win in ipairs(vim.v.event.windows or {}) do
     local name = valid(win) and vim.w[win].rice_panel
     if name and M.windows(name)[1] == win and M.shown[M.all[name].side] == name and vim.g.rice_columns == vim.o.columns .. "x" .. vim.o.lines then
-      size[name] = M.all[name].side == "bottom" and api.nvim_win_get_height(win) or api.nvim_win_get_width(win)
+      local side = M.all[name].side
+      local now = side == "bottom" and api.nvim_win_get_height(win) or api.nvim_win_get_width(win)
+      if now ~= set_to[side] and not pending then size[side == "bottom" and side or name], set_to[side] = now, now end
     end
     if name and M.all[name].resized then M.all[name].resized(win) end
   end

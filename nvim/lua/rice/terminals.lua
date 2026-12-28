@@ -24,8 +24,7 @@ end
 local function show(name, buf) -- another buffer in a panel that is open
   local win = panels.windows(name)[1]
   if not win then return end
-  vim.wo[win].winfixbuf = false
-  api.nvim_win_set_buf(win, buf)
+  panels.put(name, win, buf)
   vim.wo[win].winfixbuf = true
   return win
 end
@@ -34,14 +33,16 @@ end
 local shells, at = {}, 1
 local function new_shell(win)
   local t = { buf = api.nvim_create_buf(false, true) }
-  vim.wo[win].winfixbuf = false
-  api.nvim_win_set_buf(win, t.buf)
-  t.job = start(win, t.buf, { vim.o.shell }, { cwd = fn.getcwd(), on_exit = function()
+  panels.put("terminal", win, t.buf)
+  -- "-i" because Neovim itself closes the window of a shell without arguments when it ends
+  t.job = start(win, t.buf, { vim.o.shell, "-i" }, { cwd = fn.getcwd(), on_exit = function()
     for i, s in ipairs(shells) do
       if s == t then
         table.remove(shells, i)
         at = math.max(1, math.min(at, #shells))
-        if panels.shown.bottom == "terminal" then if shells[at] then show("terminal", shells[at].buf) else panels.hide("terminal") end end
+        if panels.shown.bottom == "terminal" then
+          if not shells[at] then panels.hide("terminal") else insert(show("terminal", shells[at].buf)) end
+        end
       end
     end
     if api.nvim_buf_is_valid(t.buf) then api.nvim_buf_delete(t.buf, { force = true }) end
@@ -55,7 +56,7 @@ function _G.RiceShell(i)
   at = i
   api.nvim_set_current_win(show("terminal", shells[i].buf))
 end
-panels.add("terminal", { side = "bottom", icon = "\u{f018d}", title = "Terminal", keys = "cmd+j", size = function() return math.floor(vim.o.lines * 0.3) end,
+panels.add("terminal", { side = "bottom", icon = "\u{f018d}", title = "Terminal", keys = "cmd+j",
   open = function(focus)
     local win = panels.window("terminal", shells[at] and shells[at].buf or api.nvim_create_buf(false, true), focus)
     if not shells[at] then new_shell(win) end
@@ -140,7 +141,7 @@ function M.run(pick)
   vim.ui.select(list, { prompt = "Run", format_item = function(c) return c.name end }, function(c) if c then save_choice(c); launch(c) end end)
 end
 function M.stop() if alive(run) then fn.jobstop(run.job) end end
-panels.add("run", { side = "bottom", icon = "\u{f040a}", title = "Run", keys = "cmd+r", size = function() return math.floor(vim.o.lines * 0.3) end,
+panels.add("run", { side = "bottom", icon = "\u{f040a}", title = "Run", keys = "cmd+r",
   open = function(focus)
     if not run.buf then
       local buf = api.nvim_create_buf(false, true)

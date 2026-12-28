@@ -3,7 +3,6 @@ local panels = require("rice.panels")
 local terminals = require("rice.terminals")
 local api, fn = vim.api, vim.fn
 local add = panels.add
-local third = function() return math.floor(vim.o.lines * 0.3) end
 
 -- ---- Left ----
 local function tree() return require("snacks").picker.get({ source = "explorer" })[1] end
@@ -53,7 +52,7 @@ require("rice.extensions")
 -- ---- Right ----
 local function trouble(mode) return function(win) return vim.w[win].trouble and vim.w[win].trouble.mode == mode or false end end
 add("outline", { side = "right", icon = "\u{f13d2}", title = "Outline", keys = "space c s", size = 36, match = trouble("symbols"), waits = true,
-  open = function(focus) require("trouble").open({ mode = "symbols", focus = focus, open_no_results = true, win = { position = "right", size = 36 } }) end,
+  open = function(focus) panels.adopt("outline", require("trouble").open({ mode = "symbols", focus = focus, open_no_results = true, win = { position = "right", size = 36 } })) end,
   close = function() require("trouble").close({ mode = "symbols" }) end,
 })
 panels.order.right = { "outline", "claude" }
@@ -62,8 +61,8 @@ panels.order.right = { "outline", "claude" }
 panels.order.bottom = {} -- the order on screen: terminal, problems, run, tests, debug, gitter
 local function below(name) table.insert(panels.order.bottom, name) end
 below("terminal")
-add("problems", { side = "bottom", icon = "\u{f0026}", title = "Problems", keys = "space p p", size = third, match = trouble("diagnostics"), waits = true,
-  open = function(focus) require("trouble").open({ mode = "diagnostics", focus = focus, open_no_results = true, win = { position = "bottom" } }) end,
+add("problems", { side = "bottom", icon = "\u{f0026}", title = "Problems", keys = "space p p", match = trouble("diagnostics"), waits = true,
+  open = function(focus) panels.adopt("problems", require("trouble").open({ mode = "diagnostics", focus = focus, open_no_results = true, win = { position = "bottom" } })) end,
   close = function() require("trouble").close({ mode = "diagnostics" }) end,
   badge = function()
     local n = vim.diagnostic.count()
@@ -74,17 +73,17 @@ below("run")
 
 local failed = 0
 local function neotest(what, name, ...) local args = { ... }; return function() require("neotest")[what][name](unpack(args)) end end
-add("tests", { side = "bottom", icon = "\u{f0668}", title = "Tests", keys = "space t s", size = third,
+add("tests", { side = "bottom", icon = "\u{f0668}", title = "Tests", keys = "space t s",
   open = function(focus)
-    local test, before = require("neotest"), api.nvim_get_current_win()
+    local test = require("neotest")
+    local list = panels.window("tests", api.nvim_create_buf(false, true), focus)
+    local output = api.nvim_open_win(api.nvim_create_buf(false, true), false, { split = "right", win = list })
+    vim.w[output].rice_panel = "tests"
+    _G.RiceTestWindows = { list, output } -- neotest fills them a moment later, see plugins/run.lua
     test.summary.open()
     test.output_panel.open()
-    vim.defer_fn(function()
-      panels.arrange()
-      if focus then panels.focus("tests") elseif api.nvim_win_is_valid(before) then api.nvim_set_current_win(before) end
-    end, 60)
   end,
-  waits = true, match = function(_, kind) return kind == "neotest-summary" or kind == "neotest-output-panel" end,
+  match = function(_, kind) return kind == "neotest-summary" or kind == "neotest-output-panel" end,
   close = function() local test = require("neotest"); test.summary.close(); test.output_panel.close() end,
   arranged = function(wins) if #wins > 1 then api.nvim_win_set_width(wins[1], math.floor(vim.o.columns * 0.3)) end end,
   badge = function() if failed > 0 then return failed, "RiceTextError" end end,
@@ -101,9 +100,10 @@ local views = { { "scopes", "Values" }, { "watches", "Watched" }, { "breakpoints
 function _G.RiceDebugView(i) require("dap-view.options.winbar").wrapped_action(views[i][1]); panels.refresh_bars() end
 local function step(name) return function() require("dap")[name]() end end
 local function session() return package.loaded.dap and require("dap").session() ~= nil end
-add("debug", { side = "bottom", icon = "\u{f00e4}", title = "Debug", keys = "F5", size = third,
+add("debug", { side = "bottom", icon = "\u{f00e4}", title = "Debug", keys = "F5",
   match = function(win, kind) return vim.w[win].dapview_win == true or vim.w[win].dapview_win_term == true or kind == "dap-view" end,
   open = function(focus) require("dap-view").open(); if focus then vim.schedule(function() panels.focus("debug") end) end end,
+  arranged = function(wins) require("dap-view.state").og_height = api.nvim_win_get_height(wins[1]) end,
   close = function() require("dap-view").close() end,
   extra = function(part)
     if part ~= 1 then return "" end
@@ -127,7 +127,7 @@ function _G.RiceDebug(state) -- called by plugins/run.lua
   panels.draw()
 end
 
-terminals.program("gitter", { side = "bottom", icon = "\u{f062c}", title = "Gitter", keys = "space g g", size = function() return math.floor(vim.o.lines * 0.45) end, command = { "gitter", "--embed", "graph" } })
+terminals.program("gitter", { side = "bottom", icon = "\u{f062c}", title = "Gitter", keys = "space g g", command = { "gitter", "--embed", "graph" } })
 panels.order.bottom = { "terminal", "problems", "run", "tests", "debug", "gitter" }
 
 -- What gitter asks of the editor: open a file, compare it with the last commit
