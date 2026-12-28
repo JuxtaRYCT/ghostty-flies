@@ -282,7 +282,15 @@ feed. It needs no account or key, but it is not an official service, so it could
 ![The start screen and a TypeScript file in Neovim, over the dimmed scenery](docs/nvim.jpg)
 
 The scenery stays, at half its brightness while you are in Neovim; `space u b` switches to a solid background.
-Without a file, the logo plays once over your recent files and projects. The panels come with the first file.
+Without a file, the logo plays once over your recent files and projects.
+
+| Command | What opens |
+|---|---|
+| `v` | The start screen. `enter` or `e` starts the editor in the current folder, even an empty one |
+| `v .` or `v folder` | The editor in that folder right away |
+| `v file` | The file, with the panels around it |
+
+In a new folder, `a` in the file tree makes the first file. A name that ends with `/` makes a folder.
 
 ### Panels
 

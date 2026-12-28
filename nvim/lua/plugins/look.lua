@@ -45,6 +45,7 @@ return {
       dashboard = {
         width = 58,
         preset = { keys = {
+          { icon = "󰙅 ", key = "e", desc = "Start in this folder", action = function() start.here() end },
           { icon = "󰈞 ", key = "f", desc = "Open file", action = ":lua Snacks.picker.smart()" },
           { icon = "󰍉 ", key = "/", desc = "Search in all files", action = ":lua Snacks.picker.grep()" },
           { icon = "󰉋 ", key = "p", desc = "Projects", action = ":lua Snacks.picker.projects()" },

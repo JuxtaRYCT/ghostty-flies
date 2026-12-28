@@ -42,7 +42,10 @@ local function begin()
   vim.g.rice_begun = true
   require("rice.dock").start()
 end
-on("VimEnter", { callback = begin })
+on("VimEnter", { callback = function()
+  local folder = vim.fn.argc() == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1 and vim.fn.fnamemodify(vim.fn.argv(0), ":p")
+  if folder and not vim.wo.diff then require("rice.start").here(folder) else begin() end
+end })
 on({ "BufReadPost", "BufNewFile", "BufWinEnter" }, { callback = function() if vim.v.vim_did_enter == 1 and not vim.g.rice_begun then vim.schedule(begin) end end })
 
 on("FileType", { pattern = { "dap-view", "dap-repl", "neotest-summary", "neotest-output-panel", "grug-far", "trouble" }, callback = function(ev)

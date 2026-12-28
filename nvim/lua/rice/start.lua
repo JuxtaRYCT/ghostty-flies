@@ -49,6 +49,22 @@ function M.projects() -- git folders on the Desktop, the ones you worked in last
   return vim.tbl_map(function(p) return p[1] end, vim.list_slice(found, 1, 4))
 end
 
+-- The whole editor in a folder, also when there is nothing in it yet: the file tree with an
+-- empty page beside it. "v ." and "v folder" come here too (events.lua).
+function M.here(folder)
+  if folder then
+    vim.cmd.cd(vim.fn.fnameescape(folder))
+    vim.cmd("silent! argdelete *")
+  end
+  vim.g.rice_begun = true
+  local before = vim.api.nvim_get_current_buf()
+  vim.cmd.enew()
+  if folder and vim.api.nvim_buf_is_valid(before) and before ~= vim.api.nvim_get_current_buf() then vim.api.nvim_buf_delete(before, { force = true }) end
+  local panels = require("rice.dock")
+  panels.start({ files = false })
+  if vim.o.columns >= 80 then panels.open("files", true) end
+end
+
 vim.api.nvim_create_autocmd("User", { pattern = "SnacksDashboardOpened", callback = function() vim.schedule(M.play) end })
 vim.api.nvim_create_autocmd("User", { pattern = "SnacksDashboardClosed", callback = M.stop })
 return M
