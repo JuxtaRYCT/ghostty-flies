@@ -1,0 +1,36 @@
+#!/bin/bash
+# goto PANE CLIENT: shows a tmux pane. When it is open in another Ghostty window, that window
+# comes to the front; otherwise the window of CLIENT switches to it.
+export PATH=/opt/homebrew/bin:$PATH
+pane=$1 client=$2
+session=$(tmux display-message -p -t "$pane" '#{session_name}' 2>/dev/null)
+[ -n "$session" ] || { tmux display-message -c "$client" "That window is closed."; exit 0; }
+tmux select-window -t "$pane"
+tmux select-pane -t "$pane"
+[ "$(tmux display-message -p -c "$client" '#{client_session}')" = "$session" ] && exit 0
+
+other=$(tmux list-clients -t "=$session" -F '#{client_tty}' | head -1)
+if [ -n "$other" ] && [ -w "$other" ]; then
+  # Ghostty knows its windows only by title, so this one gets a name for a moment
+  name="rice-$$-$RANDOM"
+  printf '\e]2;%s\a' "$name" >"$other"
+  osascript - "$name" >/dev/null 2>&1 <<'END' && found=1
+on run {wanted}
+  tell application "Ghostty"
+    repeat 10 times
+      repeat with t in terminals
+        if name of t is wanted then
+          focus t
+          return
+        end if
+      end repeat
+      delay 0.03
+    end repeat
+  end tell
+  error "not found"
+end run
+END
+  printf '\e]2;👻\a' >"$other"
+  [ -n "$found" ] && exit 0
+fi
+tmux switch-client -c "$client" -t "$pane"

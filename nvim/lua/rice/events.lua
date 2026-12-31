@@ -58,3 +58,6 @@ end })
 
 -- The mouse preview is needed only after the start
 on("UIEnter", { once = true, callback = function() vim.schedule(function() require("rice.hover") end) end })
+
+-- After a crash, the open files come back
+require("rice.recover")

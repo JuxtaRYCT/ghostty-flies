@@ -1,4 +1,5 @@
-// Prints processor, memory and battery use, the live cricket score and what is playing, for the tmux ribbon.
+// Prints processor, memory and battery use, the live cricket score, what is playing and unread
+// WhatsApp chats, for the tmux ribbon.
 // One small program instead of the dozen that ps, vm_stat, pmset and awk need.
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/ps/IOPSKeys.h>
@@ -9,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <time.h>
@@ -138,7 +140,58 @@ static void music(void) {
          strstr(line[9], "PreviousTrack") ? "#9aa7c7" : "#3a4668", playing ? "\U000f03e4" : "\U000f040a", strstr(line[9], "NextTrack") ? "#9aa7c7" : "#3a4668");
 }
 
+// How many WhatsApp chats have something new. wa (a program of its own) writes the number
+// down and runs wa/on-unread when it changes. It stays connected while this touches "asked".
+static void whatsapp(void) {
+  const char *home = getenv("HOME"), *other = getenv("WA_HOME");
+  char dir[1024], path[1100];
+  int chats = 0, mentions = 0, linked = 1;
+  if (!home) return;
+  if (other) snprintf(dir, sizeof dir, "%s", other);
+  else snprintf(dir, sizeof dir, "%s/.local/share/wa", home);
+  snprintf(path, sizeof path, "%s/keys.db", dir);
+  if (access(path, F_OK)) return; // never used
+  snprintf(path, sizeof path, "%s/unread", dir);
+  FILE *f = fopen(path, "r");
+  if (f) {
+    if (fscanf(f, "%d %d %d", &chats, &mentions, &linked) < 3) chats = 0;
+    fclose(f);
+  }
+  if (linked && chats > 0)
+    printf("#[range=user|whatsapp]#[fg=#222c4a]\ue0b6#[bg=#222c4a]#[fg=#7fd6a0]\U000f05a3 #[fg=#dde4f5]%s%d#[bg=default]#[fg=#222c4a]\ue0b4#[norange] ", mentions > 0 ? "@ " : "", chats);
+  // Easy mode saves battery: then the number is only right while wa is open
+  snprintf(path, sizeof path, "%s/.local/state/rice/easy.conf", home);
+  if (!linked || !access(path, F_OK)) return;
+  snprintf(path, sizeof path, "%s/asked", dir);
+  int fd = open(path, O_CREAT | O_WRONLY | O_CLOEXEC, 0600);
+  if (fd >= 0) futimes(fd, NULL), close(fd);
+  snprintf(path, sizeof path, "%s/lock", dir);
+  fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+  int alone = fd >= 0 && !flock(fd, LOCK_EX | LOCK_NB);
+  if (fd >= 0) close(fd);
+  snprintf(path, sizeof path, "%s/.local/bin/wa", home);
+  if (alone && !access(path, X_OK)) start(path, "serve");
+}
+
+// Once a minute bin/keep writes down which windows are open, to bring them back after a restart.
+static void keep(void) {
+  const char *home = getenv("HOME");
+  char path[1024];
+  struct stat s;
+  if (!home) return;
+  snprintf(path, sizeof path, "%s/.local/state/rice/keep/off", home);
+  if (!access(path, F_OK)) return;
+  snprintf(path, sizeof path, "%s/.local/state/rice/keep/now", home);
+  if (!stat(path, &s) && time(NULL) - s.st_mtime < 60) return;
+  snprintf(path, sizeof path, "%s/dotfiles/bin/keep", home);
+  start(path, "save");
+}
+
 int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "whatsapp")) {
+    whatsapp();
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "cricket")) {
     cricket();
     return 0;
@@ -154,6 +207,7 @@ int main(int argc, char **argv) {
     printf("%s %d%%", icon, p);
     return 0;
   }
+  keep();
   uint64_t b0, t0, b1, t1;
   int cpu = 0;
   if (!ticks(&b0, &t0)) {

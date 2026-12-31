@@ -71,7 +71,12 @@ _prompt_git_done() {
   [[ $_prompt_git == $before ]] || zle reset-prompt
 }
 
-_prompt_preexec() { _prompt_start=$EPOCHREALTIME }
+_prompt_preexec() {
+  _prompt_start=$EPOCHREALTIME
+  # The pane's title says what runs, for bin/keep. A space in front keeps it out of the history, and out of here.
+  [[ -n $TMUX && $1 != ' '* ]] && print -rn -- $'\e]2;run='"${${1//[[:cntrl:]]/ }[1,400]}"$'\a' > $TTY
+  return 0
+}
 
 _prompt_precmd() {
   _prompt_time=

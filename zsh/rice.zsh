@@ -118,3 +118,16 @@ do
   [[ -r $_rice_plugin ]] && source $_rice_plugin
 done
 unset _rice_plugin
+
+# ---- After a restart (bin/keep) ----
+# Neovim opens again by itself; other commands only stand ready until you press enter.
+if [[ $RICE_AGAIN == nvim ]]; then
+  _rice_reopen() {
+    add-zsh-hook -d precmd _rice_reopen
+    nvim -c 'lua require("rice.start").again()'
+  }
+  add-zsh-hook precmd _rice_reopen
+elif [[ -n $RICE_AGAIN ]]; then
+  print -rz -- ${RICE_AGAIN#type }
+fi
+unset RICE_AGAIN

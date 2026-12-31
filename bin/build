@@ -11,4 +11,5 @@ build() { # source, then what the compiler needs
 }
 build logo.c -framework ImageIO -framework CoreGraphics -framework CoreFoundation
 build ribbon.c -framework IOKit -framework CoreFoundation
+build agents.c
 build player.m -fobjc-arc -framework AppKit -framework CoreAudio -framework AudioToolbox

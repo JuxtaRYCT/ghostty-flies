@@ -12,7 +12,8 @@ plugin manager, so the shell starts in about 30 ms.
 **Contents:** [Keys](#keys) · [Scenery](#scenery) · [Look](#look) · [Ribbon](#ribbon) ·
 [Hover and click](#hover-and-click) · [Tab lists](#tab-lists) · [Clearing](#clearing) ·
 [Prompt and commands](#prompt-and-commands) · [Projects and dashboard](#projects-and-dashboard) · [Logo](#logo) ·
-[Music](#music) · [Cricket](#cricket) · [Easy mode](#easy-mode) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
+[Claude Code](#claude-code) · [Music](#music) · [Cricket](#cricket) · [WhatsApp](#whatsapp) ·
+[After a restart](#after-a-restart) · [Easy mode](#easy-mode) · [App hotkeys](#app-hotkeys) · [Setup](#setup) · [Change it or turn it off](#change-it-or-turn-it-off) ·
 [Files](#files) · [Credits](#credits)
 
 ## Keys
@@ -37,6 +38,8 @@ Press `ctrl+b` first for these. The ribbon turns yellow while it waits for the s
 | `e` | Pick the scenery |
 | `s` | Cricket scores over whatever you are doing |
 | `m` | [Music](#music) with lyrics, and back |
+| `a` | [Claude Code](#claude-code): go to the session that waits for you, or pick one |
+| `w` | [WhatsApp](#whatsapp), and back |
 | `H` `J` `K` `L` | Resize the split |
 | `ctrl+l` | Clear the screen while splits are open |
 | `r` | Reload the tmux settings |
@@ -105,13 +108,13 @@ Old prints, paintings and space photographs with gentle motion.
 Every window has a ribbon of rounded pills along the top.
 
 - **Left:** project, folder, git branch, then your windows with an icon for the program in each. `*` means changed files, `⇡` commits to push and `⇣` commits to pull.
-- **Right:** what is [playing](#music), a live [cricket](#cricket) match, processor and memory use, battery, date and time. Music hides in windows narrower than 150 columns. Processor and memory hide in windows narrower than 120 columns.
+- **Right:** what [Claude Code](#claude-code) is doing, unread [WhatsApp](#whatsapp) chats, what is [playing](#music), a live [cricket](#cricket) match, processor and memory use, battery, date and time. Music hides in windows narrower than 150 columns. Processor and memory hide in windows narrower than 120 columns.
 
 Folder and branch update as soon as you `cd`. One small C program reads processor, memory and
 battery, instead of a chain of shell commands.
 
 Each Ghostty window has its own tmux session, which starts in the folder you last worked in
-and ends when you close the window.
+and ends when you close the window. After quitting Ghostty or restarting the Mac, [everything comes back](#after-a-restart).
 
 ## Hover and click
 
@@ -173,6 +176,8 @@ never waits for it.
 | `dash` | Dashboard |
 | `music` | [What is playing](#music), with lyrics |
 | `cricket` | [Cricket scores](#cricket) |
+| `wa` | [WhatsApp](#whatsapp) |
+| `keep` | What comes back [after a restart](#after-a-restart) |
 | `easy` | [Easy mode](#easy-mode), to save battery |
 
 Gray suggestions from your history appear as you type, and commands are colored as you write them.
@@ -181,7 +186,7 @@ Scripts, pipes and coding agents still get the real `ls` and `cat`.
 ## Projects and dashboard
 
 - **Projects** (`ctrl+b`, then `f`): lists the git repositories on your Desktop and opens the one you pick in its own tmux session, which keeps running when you switch away.
-- **Dashboard** (`dash`): system info with the moving [logo](#logo), [music](#music) with lyrics, a shell, btop and the [cricket](#cricket) scores. Music, btop and cricket stop while nobody is looking at them. In a small window they get windows of their own.
+- **Dashboard** (`dash`): system info with the moving [logo](#logo), [music](#music) with lyrics, a shell, btop, the [cricket](#cricket) scores and the newest [WhatsApp](#whatsapp) chats. Music, btop and cricket stop while nobody is looking at them. In a small window they get windows of their own.
 
 ## Logo
 
@@ -194,6 +199,23 @@ It is real graphics in the terminal, at up to 120 frames a second for 2.6 second
 after about 30 ms, so you can type while it plays. On the dashboard, a glint runs across it every
 12 seconds, but only while someone is looking. In easy mode it stands still, and terminals that
 can't show it get a ghost made of dots.
+
+## Claude Code
+
+With several sessions open, the ribbon says what they are doing: `1 waits for you · 2 working`. The pill
+turns yellow when one asks a question or needs a permission. *Done* means that a session finished and you
+have not looked at it yet.
+
+Click the pill, or press `ctrl+b`, then `a`. If one session needs you, you land in it, also when it is in another
+Ghostty window. Otherwise a list shows every session with its task and folder.
+
+```sh
+~/dotfiles/bin/claude-pill on        # also: off, status
+```
+
+This adds hooks to `~/.claude/settings.json`: Claude Code runs a small C program when its state changes, which
+takes about 5 ms. The previous settings stay in `settings.json.before-rice`. `off` removes only these hooks.
+States are kept in `~/.cache/rice/claude`, readable only by you.
 
 ## Music
 
@@ -273,6 +295,16 @@ A live match loads every 15 seconds, the ribbon looks every 20, and both slow do
 breaks and quiet days. After stumps in the Test you follow, the ribbon
 shows another big match that is on, or nothing. The scores come from ESPN's public
 feed. It needs no account or key, but it is not an official service, so it could change one day.
+
+## WhatsApp
+
+The ribbon shows how many chats have something new, with an `@` if somebody mentioned you. Muted and archived
+chats don't count. Click it, or press `ctrl+b`, then `w`, to open WhatsApp and to get back. The dashboard lists the newest chats;
+a click opens one.
+
+This needs `wa`, a separate tool, with your account linked. Without it, nothing shows. While the ribbon is on, `wa`
+stays connected in the background with about 65 MB of memory, so the number changes as soon as a message arrives.
+In easy mode it is only right while `wa` is open.
 
 ## Neovim
 
@@ -359,6 +391,28 @@ Everything else is behind `space`: press it and wait a moment, and a menu shows 
 `:Tools` installs or completes the language tools (2.5 GB, of which Kotlin is 1.2 GB; take it out of the lists in
 `nvim/lua/plugins/code.lua` if you don't need it). `space q l` updates the plugins.
 
+## After a restart
+
+Quit Ghostty, restart the Mac or lose everything in a crash: the next Ghostty window brings back your windows, splits,
+folders and window names.
+
+- **Neovim** opens again with the files you had open. Changes you had not saved are gone after a crash.
+- **Claude Code** sessions stand ready as `claude --resume …`, which continues that conversation.
+- **Other commands** stand at the prompt. They run when you press enter, not before.
+- **Projects** (`ctrl+b`, then `f`) come back in the background.
+
+A window that you close yourself stays closed. Up to five Ghostty windows open again; if there were more, the
+rest become tmux windows in the first one.
+
+```sh
+keep              # what is remembered right now
+keep off          # remember nothing, and forget what there is; keep on starts again
+```
+
+The ribbon saves this once a minute, which takes about 30 ms, so the last minute can be missing. The file is
+`~/.local/state/rice/keep/now`. It holds the commands that were running, as you typed them, and only you can read it. Put a space in
+front of a command to keep it out.
+
 ## Easy mode
 
 The same terminal with everything that moves switched off, for long days on battery.
@@ -378,6 +432,7 @@ easy status       # also: easy on, easy off
 | Neovim | Smooth scrolling, animated logo | Both off |
 | Music | Dots and lyrics move | Still, with a new picture for each line |
 | Cricket, during a live match | Every 15 seconds, with moments | Every minute, without them |
+| WhatsApp in the ribbon | Always connected | Only while `wa` is open |
 
 Colors, glass, ribbon, lists and keys stay the same, and your scene and its opacity come back
 when you switch it off. It lasts until then, also after a restart. The command only writes one
@@ -426,13 +481,14 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 
    ```sh
    mkdir -p ~/.config
-   for app in ghostty tmux nvim fastfetch btop karabiner gitter; do ln -s ~/dotfiles/$app ~/.config/$app; done
+   for app in ghostty tmux nvim fastfetch btop karabiner gitter wa; do ln -s ~/dotfiles/$app ~/.config/$app; done
    echo 'source ~/dotfiles/zsh/rice.zsh' >> ~/.zshrc
    ```
 
 5. In the last line of `ghostty/config`, change `/Users/juxtar` to your home folder.
 6. Open Ghostty, run `v` and in it `:Tools`, which installs the language tools. Debugging Go and Rust also needs `sudo DevToolsSecurity -enable` once.
 7. Run `film` to get the film scenes, then press `cmd+shift+s`. The drop-down terminal needs Accessibility permission, which macOS asks for.
+8. For [Claude Code](#claude-code) in the ribbon, run `~/dotfiles/bin/claude-pill on`.
 
 ## Change it or turn it off
 
@@ -448,6 +504,9 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | Which cricket matches come first | `FAVORITE` and `BIG_LEAGUES` at the top of `cricket/feed.py` |
 | No music in the ribbon | Remove `$R_MUSIC` from `status-right` in `tmux/tmux.conf` |
 | No cricket in the ribbon | Remove `$R_CRICKET` from `status-right` in `tmux/tmux.conf` |
+| No Claude Code in the ribbon | `~/dotfiles/bin/claude-pill off` |
+| No WhatsApp in the ribbon | Remove `$R_WHATSAPP` from `status-right` in `tmux/tmux.conf` |
+| Nothing back after a restart | `keep off` |
 | Shape of the ribbon | The `CAP` and `JOIN` lines in `tmux/tmux.conf` |
 | Colors | `ghostty/themes/bluehour`; the ribbon has its own at the top of its section in `tmux/tmux.conf`, and Neovim in `nvim/colors/bluehour.lua` |
 | Scenery behind code | `BEHIND_CODE` in `ghostty/shaders/drawn.glsl`, `pictures.glsl` and `film.glsl` |
@@ -467,10 +526,11 @@ This is a personal setup, made for macOS on Apple silicon with Ghostty 1.3.
 | `tmux/` | Ribbon, splits and keys |
 | `nvim/` | Neovim: `lua/rice` is written for this setup, `lua/plugins` sets up the plugins |
 | `zsh/` | Prompt, commands, hovering, Tab lists and clear animations |
-| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `music`, `cricket`, `easy` and helpers |
+| `bin/` | `scene`, `film`, `proj`, `deck` (the dashboard), `music`, `cricket`, `easy`, `keep` and helpers |
 | `cricket/` | The cricket scores: loading, layout and the screen (Python, nothing to install) |
 | `music/` | The helper that hears from macOS what is playing |
-| `src/` | C programs that fill the ribbon, show the music, animate the logo and pack films |
+| `wa/` | Updates the ribbon when a WhatsApp message arrives |
+| `src/` | C programs that fill the ribbon, follow Claude Code, show the music, animate the logo and pack films |
 | `karabiner/`, `btop/`, `fastfetch/`, `gitter/` | Hotkeys, system monitor, dashboard info and git |
 
 ## Credits

@@ -1,0 +1,185 @@
+#!/bin/bash
+# keep: brings your windows back after a restart, after quitting Ghostty or after a crash.
+#
+#   keep              what is remembered
+#   keep on | off     switch it (it is on unless you turn it off)
+#
+# The ribbon calls "keep save" once a minute. bin/window asks "keep claim" when a Ghostty
+# window opens. Folders, splits and window names come back, Neovim opens with its files, and
+# other commands stand ready behind the prompt: they only run when you press enter.
+export PATH=/opt/homebrew/bin:$PATH
+dir=${RICE_KEEP_DIR:-$HOME/.local/state/rice/keep}
+bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+now=$dir/now back=$dir/back
+most=5 # Ghostty windows that open by themselves; the rest becomes tmux windows in the first one
+umask 077
+mkdir -p "$dir"
+T=$'\t'
+
+age() { local at; at=$(stat -f %m "$1" 2>/dev/null) && echo $(($(date +%s) - at)) || echo 999999; }
+is_window() { [[ $1 =~ ^main(-[0-9]+)?$ ]]; } # the session of a Ghostty window, not a project
+lock() { local i; for i in {1..60}; do mkdir "$dir/lock" 2>/dev/null && return; [ "$(age "$dir/lock")" -gt 5 ] && rmdir "$dir/lock" 2>/dev/null; sleep 0.03; done; }
+unlock() { rmdir "$dir/lock" 2>/dev/null; }
+
+# ---- Remembering ----
+
+# One line for each pane: session, window, name (only if you chose it), active, layout, zoomed,
+# pane, active, folder, and what to do there.
+save() {
+  [ -e "$dir/off" ] && return
+  [ "$(age "$dir/closing")" -lt 6 ] && return # Ghostty may be quitting: don't remember half of it
+  [ -e "$back" ] && [ "$(age "$back")" -lt 60 ] && return # still bringing things back
+  [ -n "$(tmux list-clients -F x 2>/dev/null)" ] || return
+  local drop agents
+  drop=$(tmux show-options -gqv @drop 2>/dev/null)
+  agents=$("$HOME/.cache/rice/agents" list 2>/dev/null)
+  tmux list-panes -a -F "#{session_name}$T#{window_index}$T#{?automatic-rename,,#{window_name}}$T#{window_active}$T#{window_layout}$T#{window_zoomed_flag}$T#{pane_index}$T#{pane_active}$T#{pane_current_path}$T#{pane_id}$T#{pane_current_command}$T#{pane_start_command}$T#{pane_title}" 2>/dev/null |
+    AGENTS=$agents DROP=$drop HOME=$HOME awk -F"$T" -v OFS="$T" '
+      BEGIN { n = split(ENVIRON["AGENTS"], a, "\n"); for (i = 1; i <= n; i++) { split(a[i], f, "\t"); if (f[3] ~ /^[0-9a-f-]+$/) id[f[1]] = f[3] } }
+      $1 == "dash" || $1 == ENVIRON["DROP"] { next }
+      {
+        what = ""
+        start = $12; gsub(/^"|"$/, "", start)
+        if ($11 ~ /^n?vim$/) what = "nvim"
+        else if ($11 ~ /^[0-9.]+$/ || $11 == "claude") what = ($10 in id) ? "type claude --resume " id[$10] : "type claude"
+        else if (index(start, ENVIRON["HOME"] "/dotfiles/bin/") == 1 || index(start, ENVIRON["HOME"] "/.local/bin/wa") == 1) what = "start " start
+        else if ($11 !~ /^-?(zsh|bash|sh)$/ && $13 ~ /^run=/) what = "type " substr($13, 5)
+        print $1, $2, $3, $4, $5, $6, $7, $8, $9, what
+      }' >"$now.new" && [ -s "$now.new" ] && mv "$now.new" "$now"
+  rm -f "$now.new"
+}
+
+# You closed this one yourself, so it does not come back.
+forget() { [ -e "$now" ] && awk -F"$T" -v s="$1" '$1 != s' "$now" >"$now.new" && mv "$now.new" "$now"; }
+
+# bin/window calls this at its end. Closing a window and quitting Ghostty look the same from
+# inside; a moment later they don't.
+closed() {
+  touch "$dir/closing"
+  if [ "$2" = window ]; then
+    sleep 1
+    pgrep -xiq "${RICE_GHOSTTY:-ghostty}" || return # it was all of Ghostty: keep everything
+  fi
+  forget "$1"
+}
+
+# ---- Bringing back ----
+
+# Prints which session the window that opens now should show, if there is one: "build NAME"
+# or "attach NAME".
+claim() {
+  [ -e "$dir/off" ] && return
+  lock
+  if [ -z "$(tmux list-clients -F x 2>/dev/null)" ] && [ "$(age "$back")" -gt 15 ]; then
+    [ ! -s "$now" ] && [ -s "$back" ] && mv "$back" "$now" # the last time did not get to its end
+    rm -f "$back" "$back".*
+    if tmux list-sessions >/dev/null 2>&1; then # tmux lived on, only its windows are gone
+      tmux list-sessions -F '#{session_name}' | grep -E '^main(-[0-9]+)?$' | grep -vx "$(tmux show-options -gqv @drop 2>/dev/null)" | sed 's/^/attach /' >"$back.list"
+      : >"$back"
+    elif [ -s "$now" ]; then
+      mv "$now" "$back"
+      cut -f1 "$back" | uniq | awk '{ print "build " $0 }' >"$back.list"
+    fi
+    if [ -s "$back.list" ]; then touch "$back" "$back.first"; else rm -f "$back" "$back".*; fi
+  fi
+  if [ "$(age "$back")" -le 15 ] && [ -s "$back.list" ]; then
+    local next; next=$(grep -E ' main(-[0-9]+)?$' "$back.list" | head -1)
+    if [ -n "$next" ]; then
+      grep -vxF "$next" "$back.list" >"$back.list.new"; mv "$back.list.new" "$back.list"
+      echo "$next"
+      if [ -e "$back.first" ]; then rm "$back.first"; "$0" rest "${next#* }" >/dev/null 2>&1 & fi
+    fi
+  fi
+  rm -f "$back.first"
+  unlock
+}
+
+# Makes the windows of a saved session, as a session of its own or inside of another one.
+build() {
+  local session=$1 into=${2:-$1} cols=${3:-120} rows=${4:-40}
+  local s w name active layout zoom p pactive path what last= target= front= pane
+  while IFS=$'\x1f' read -r s w name active layout zoom p pactive path what; do
+    [ -d "$path" ] || path=$HOME
+    local run=() env=()
+    case $what in
+      "start "*) run=("${what#start }") ;;
+      ?*) env=(-e "RICE_AGAIN=$what") ;;
+    esac
+    if [ "$w" != "$last" ]; then
+      [ -n "$target" ] && finish "$target" "$last_layout" "$last_pane" "$last_zoom"
+      if tmux has-session -t "=$into" 2>/dev/null; then
+        read -r target pane < <(tmux new-window -dP -F '#{window_id} #{pane_id}' -t "=$into:" -c "$path" "${env[@]}" "${run[@]}")
+      else
+        read -r target pane < <(tmux new-session -dP -F '#{window_id} #{pane_id}' -s "$into" -x "$cols" -y "$rows" -c "$path" "${env[@]}" "${run[@]}")
+        tmux set-environment -t "=$into" -u RICE_AGAIN 2>/dev/null
+      fi
+      [ -n "$name" ] && tmux rename-window -t "$target" "$name"
+      [ "$active" = 1 ] && front=$target
+      last=$w last_pane=$pane
+    else
+      pane=$(tmux split-window -dP -F '#{pane_id}' -t "$target" -c "$path" "${env[@]}" "${run[@]}" 2>/dev/null) || continue
+      tmux select-layout -t "$target" tiled >/dev/null 2>&1 # room for the next one
+    fi
+    [ "$pactive" = 1 ] && last_pane=$pane
+    last_layout=$layout last_zoom=$zoom
+  done < <(awk -F"$T" -v OFS=$'\x1f' -v s="$session" '$1 == s { $1 = $1; print }' "$back") # tabs would swallow empty fields
+  [ -n "$target" ] && finish "$target" "$last_layout" "$last_pane" "$last_zoom"
+  [ -n "$front" ] && [ "$into" = "$session" ] && tmux select-window -t "$front"
+}
+finish() {
+  tmux select-layout -t "$1" "$2" >/dev/null 2>&1
+  tmux select-pane -t "$3"
+  [ "$4" = 1 ] && tmux resize-pane -Z -t "$3"
+}
+
+open_window() {
+  if [ -n "$RICE_OPEN" ]; then $RICE_OPEN; return; fi
+  osascript -e 'tell application "Ghostty" to new window' >/dev/null 2>&1
+}
+
+# After the first window: projects, then more Ghostty windows, unless macOS opens them itself.
+rest() {
+  local first=$1 line name n=1 i left
+  for i in {1..60}; do tmux has-session -t "=$first" 2>/dev/null && break; sleep 0.05; done
+  grep '^build ' "$back.list" 2>/dev/null | while read -r _ name; do
+    is_window "$name" || tmux has-session -t "=$name" 2>/dev/null || build "$name"
+  done
+  sleep 1.5
+  while [ $n -lt $most ]; do
+    lock; left=$(grep -cE ' main(-[0-9]+)?$' "$back.list"); touch "$back"; unlock
+    [ "$left" -gt 0 ] || break
+    open_window || break
+    for i in {1..30}; do sleep 0.1; [ "$(grep -cE ' main(-[0-9]+)?$' "$back.list")" -lt "$left" ] && break; done
+    [ "$(grep -cE ' main(-[0-9]+)?$' "$back.list")" -lt "$left" ] || break
+    n=$((n + 1))
+  done
+  lock
+  grep -E ' main(-[0-9]+)?$' "$back.list" >"$back.left"
+  : >"$back.list"
+  unlock
+  while read -r line name; do
+    if [ "$line" = build ]; then build "$name" "$first"; else
+      tmux list-windows -t "=$name" -F '#{window_id}' | while read -r i; do tmux move-window -d -s "$i" -t "=$first:"; done
+    fi
+  done <"$back.left"
+  mv "$back" "$dir/last"
+  rm -f "$back".*
+  tmux list-clients -t "=$first" -F '#{client_name}' | while read -r i; do tmux display-message -d 5000 -c "$i" "Everything is back as it was. \"keep off\" turns this off."; done
+}
+
+case ${1:-show} in
+  save) save ;;
+  claim) claim ;;
+  build) build "${@:2}" ;;
+  rest) rest "$2" ;;
+  closed) closed "$2" "$3" ;;
+  on) rm -f "$dir/off"; echo "keep is on" ;;
+  off) touch "$dir/off"; rm -f "$now" "$back" "$back".* "$dir/last"; echo "keep is off, and nothing is remembered any more" ;;
+  show)
+    [ -e "$dir/off" ] && { echo "keep is off"; exit; }
+    [ -s "$now" ] || { echo "keep is on. Nothing is remembered yet; that takes a minute."; exit; }
+    echo "keep is on. Remembered $(age "$now") seconds ago:"
+    awk -F"$T" -v home="$HOME" '{ if ($1 != s) print "\n" $1; s = $1; sub("^" home, "~", $9); w = $10; sub(/^(type|start) /, "", w); printf "  %s.%s  %-36s %s\n", $2, $7, $9, w }' "$now"
+    ;;
+  *) echo "usage: keep [on | off]"; exit 1 ;;
+esac

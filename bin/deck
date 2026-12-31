@@ -1,6 +1,6 @@
 #!/bin/bash
 export PATH=/opt/homebrew/bin:$PATH
-# Dashboard: system info, music and a shell on the left, btop and cricket on the right.
+# Dashboard: system info, music and a shell on the left, btop, cricket and WhatsApp on the right.
 bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ -n "$TMUX" ]; then
   cols=$(tmux display-message -p '#{client_width}') rows=$(tmux display-message -p '#{client_height}')
@@ -36,6 +36,16 @@ if ! tmux list-panes -s -t '=dash' -F '#{pane_start_command}' | grep -q 'cricket
     tmux split-window -v -d -l "$size" -t "$btop" "$bin/cricket panel"
   else
     tmux new-window -d -t '=dash:' -n cricket "$bin/cricket panel"
+  fi
+fi
+# WhatsApp goes beside cricket, or in its own window, once wa has an account.
+wa=~/.local/bin/wa
+if [ -x $wa ] && [ -e ~/.local/share/wa/keys.db ] && ! tmux list-panes -s -t '=dash' -F '#{pane_start_command}' | grep -q 'wa panel'; then
+  read -r cricket width _ < <(tmux list-panes -s -t '=dash' -F '#{pane_id} #{pane_width} #{pane_start_command}' | grep 'cricket panel')
+  if [ "${width:-0}" -ge 105 ] && [ "$(tmux display-message -p -t "$cricket" '#{window_panes}')" -gt 1 ]; then
+    tmux split-window -h -d -l 47 -t "$cricket" "$wa panel"
+  else
+    tmux new-window -d -t '=dash:' -n chats "$wa panel"
   fi
 fi
 # Music goes above the shell, or in its own window.

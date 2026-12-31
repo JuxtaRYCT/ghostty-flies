@@ -65,6 +65,18 @@ function M.here(folder)
   if vim.o.columns >= 80 then panels.open("files", true) end
 end
 
+-- After a restart: the files that were open in this folder, or the folder without them.
+function M.again()
+  vim.schedule(function()
+    if require("rice.recover").open() then return end -- it crashed the last time
+    local ok, last = pcall(function()
+      local files = require("persistence")
+      return vim.uv.fs_stat(files.current()) or vim.uv.fs_stat(files.current({ branch = false }))
+    end)
+    if ok and last then require("persistence").load() else M.here() end
+  end)
+end
+
 vim.api.nvim_create_autocmd("User", { pattern = "SnacksDashboardOpened", callback = function() vim.schedule(M.play) end })
 vim.api.nvim_create_autocmd("User", { pattern = "SnacksDashboardClosed", callback = M.stop })
 return M

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""claude-pill on | off | status: lets Claude Code tell the ribbon what it is doing.
+
+It adds hooks to ~/.claude/settings.json and leaves everything else there alone."""
+import json, os, shutil, sys
+
+PATH = os.path.expanduser("~/.claude/settings.json")
+MARK = "/.cache/rice/agents"
+COMMAND = '[ -x "$HOME/.cache/rice/agents" ] || exit 0; exec "$HOME/.cache/rice/agents" hook'
+EVENTS = {"SessionStart": None, "UserPromptSubmit": None, "PreToolUse": "AskUserQuestion|ExitPlanMode", "PermissionRequest": None, "PostToolUse": None, "PostToolUseFailure": None,
+          "PermissionDenied": None, "Elicitation": None, "ElicitationResult": None, "Stop": None, "StopFailure": None, "Interrupt": None, "SessionEnd": None}
+
+def ours(group): return any(MARK in h.get("command", "") for h in group.get("hooks", []))
+
+def main():
+    want = sys.argv[1] if len(sys.argv) > 1 else "status"
+    try:
+        with open(PATH) as f: settings = json.load(f)
+    except FileNotFoundError: settings = {}
+    except ValueError as e: sys.exit(f"claude-pill: {PATH} is not valid, so nothing was changed: {e}")
+    hooks = settings.get("hooks", {})
+    now = any(ours(g) for groups in hooks.values() for g in groups)
+    if want == "status": return print("claude-pill is", "on" if now else "off")
+    if want not in ("on", "off"): sys.exit("usage: claude-pill [on | off | status]")
+    for event in list(hooks):
+        hooks[event] = [g for g in hooks[event] if not ours(g)]
+        if not hooks[event]: del hooks[event]
+    if want == "on":
+        for event, matcher in EVENTS.items():
+            group = {"hooks": [{"type": "command", "command": COMMAND, "timeout": 5}]}
+            if matcher: group = {"matcher": matcher, **group}
+            hooks.setdefault(event, []).append(group)
+    if hooks: settings["hooks"] = hooks
+    else: settings.pop("hooks", None)
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    if os.path.exists(PATH) and not os.path.exists(PATH + ".before-rice"): shutil.copy2(PATH, PATH + ".before-rice")
+    real = os.path.realpath(PATH) # it may be a link
+    with open(real + ".new", "w") as f: json.dump(settings, f, indent=2, ensure_ascii=False); f.write("\n")
+    if os.path.exists(real): shutil.copymode(real, real + ".new")
+    os.replace(real + ".new", real)
+    print("claude-pill is", want + (". Claude Code sessions that are open now may need a restart" if want == "on" else ""))
+
+main()
